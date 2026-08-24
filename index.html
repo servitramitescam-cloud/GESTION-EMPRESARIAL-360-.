@@ -1,1384 +1,906 @@
-```css
-/* =========================================================
-   GESTIÓN EMPRESARIAL-360
-   DISEÑO GENERAL
-========================================================= */
 
-:root {
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    --primary: #123c69;
-    --primary-dark: #0b2949;
-    --secondary: #00a878;
-    --accent: #f4b942;
+    <title>GESTIÓN EMPRESARIAL-360 | Trámites Empresariales</title>
 
-    --dark: #17202a;
-    --text: #4b5563;
-    --light: #f5f7fa;
-    --white: #ffffff;
+    <meta name="description" content="GESTIÓN EMPRESARIAL-360. Soluciones y gestión de trámites empresariales, comerciales, DIAN, Cámara de Comercio, Sanidad, Bomberos y más.">
 
-    --border: #e5e7eb;
+    <link rel="stylesheet" href="style.css">
 
-    --shadow:
-        0 10px 30px rgba(0, 0, 0, 0.08);
+    <!-- Iconos -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
 
-    --radius: 18px;
-}
+<body>
 
+<!-- =========================
+     BARRA DE NAVEGACIÓN
+========================= -->
 
-/* =========================================================
-   RESET
-========================================================= */
+<header class="header">
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
+    <div class="container nav-container">
 
-html {
-    scroll-behavior: smooth;
-}
+        <a href="#inicio" class="logo-area">
 
-body {
+            <!-- ESPACIO PARA TU LOGO -->
+            <img src="images/logo.png"
+                 alt="Logo GESTIÓN EMPRESARIAL-360"
+                 class="logo">
 
-    font-family:
-        Arial,
-        Helvetica,
-        sans-serif;
+            <div class="logo-text">
+                <strong>GESTIÓN</strong>
+                <span>EMPRESARIAL-360</span>
+            </div>
 
-    color: var(--text);
+        </a>
 
-    background: var(--white);
+        <button class="menu-toggle" id="menuToggle">
+            <i class="fas fa-bars"></i>
+        </button>
 
-    line-height: 1.6;
-}
+        <nav class="nav" id="nav">
 
-img {
-    max-width: 100%;
-    display: block;
-}
+            <a href="#inicio">Inicio</a>
+            <a href="#servicios">Servicios</a>
+            <a href="#nosotros">Nosotros</a>
+            <a href="#contacto">Contacto</a>
 
-a {
-    text-decoration: none;
-    color: inherit;
-}
+            <a href="https://wa.me/573238593254"
+               class="nav-whatsapp"
+               target="_blank">
+                <i class="fab fa-whatsapp"></i>
+                WhatsApp
+            </a>
 
-button {
-    font-family: inherit;
-}
+        </nav>
 
+    </div>
 
-/* =========================================================
-   CONTENEDOR
-========================================================= */
+</header>
 
-.container {
 
-    width: min(1180px, 92%);
+<!-- =========================
+     HERO / PORTADA
+========================= -->
 
-    margin: 0 auto;
-}
+<section class="hero" id="inicio">
 
+    <!--
+    Puedes cambiar la imagen de fondo
+    desde CSS utilizando:
+    images/portada.jpg
+    -->
 
-/* =========================================================
-   HEADER
-========================================================= */
+    <div class="hero-overlay"></div>
 
-.header {
+    <div class="container hero-content">
 
-    position: fixed;
+        <div class="hero-text">
 
-    top: 0;
-    left: 0;
+            <span class="badge">
+                SOLUCIONES PARA TU NEGOCIO
+            </span>
 
-    width: 100%;
+            <h1>
+                Tus trámites,
+                <span>más fáciles.</span>
+            </h1>
 
-    background: rgba(255,255,255,0.96);
+            <p>
+                Te ayudamos con la gestión de trámites empresariales,
+                comerciales y documentación necesaria para tu negocio.
+            </p>
 
-    backdrop-filter: blur(10px);
+            <div class="hero-buttons">
 
-    z-index: 1000;
+                <a href="#servicios" class="btn btn-primary">
+                    <i class="fas fa-list-check"></i>
+                    Ver servicios
+                </a>
 
-    border-bottom:
-        1px solid rgba(0,0,0,0.05);
-}
+                <a href="https://wa.me/573238593254"
+                   target="_blank"
+                   class="btn btn-whatsapp">
 
-.nav-container {
+                    <i class="fab fa-whatsapp"></i>
+                    Escríbenos
+                </a>
 
-    min-height: 82px;
+            </div>
 
-    display: flex;
+        </div>
 
-    align-items: center;
+    </div>
 
-    justify-content: space-between;
-}
+</section>
 
 
-/* LOGO */
+<!-- =========================
+     BENEFICIOS
+========================= -->
 
-.logo-area {
+<section class="benefits">
 
-    display: flex;
+    <div class="container benefits-grid">
 
-    align-items: center;
+        <div class="benefit">
+            <i class="fas fa-file-circle-check"></i>
+            <div>
+                <h3>Gestión de trámites</h3>
+                <p>Acompañamiento durante el proceso.</p>
+            </div>
+        </div>
 
-    gap: 12px;
-}
+        <div class="benefit">
+            <i class="fas fa-laptop"></i>
+            <div>
+                <h3>Atención virtual</h3>
+                <p>Gestionamos tus solicitudes a distancia.</p>
+            </div>
+        </div>
 
-.logo {
+        <div class="benefit">
+            <i class="fas fa-user-tie"></i>
+            <div>
+                <h3>Atención personalizada</h3>
+                <p>Orientación según las necesidades de tu negocio.</p>
+            </div>
+        </div>
 
-    width: 54px;
-    height: 54px;
+    </div>
 
-    object-fit: contain;
-}
+</section>
 
-.logo-text {
 
-    display: flex;
+<!-- =========================
+     SERVICIOS
+========================= -->
 
-    flex-direction: column;
+<section class="services section" id="servicios">
 
-    line-height: 1.1;
-}
+    <div class="container">
 
-.logo-text strong {
+        <div class="section-title">
 
-    color: var(--primary);
+            <span>LO QUE HACEMOS</span>
 
-    font-size: 17px;
+            <h2>
+                Nuestros <strong>servicios</strong>
+            </h2>
 
-    letter-spacing: 1px;
-}
+            <p>
+                Encuentra soluciones para diferentes necesidades
+                de tu empresa o establecimiento comercial.
+            </p>
 
-.logo-text span {
+        </div>
 
-    color: var(--secondary);
 
-    font-size: 13px;
+        <div class="services-grid">
 
-    font-weight: 700;
 
-    letter-spacing: 1px;
-}
+            <!-- CÁMARA DE COMERCIO -->
 
+            <article class="service-card">
 
-/* NAV */
+                <div class="service-image">
 
-.nav {
+                    <!-- IMAGEN -->
+                    <img src="images/camara-comercio.jpg"
+                         alt="Cámara de Comercio">
 
-    display: flex;
+                </div>
 
-    align-items: center;
+                <div class="service-content">
 
-    gap: 28px;
-}
+                    <div class="service-icon">
+                        <i class="fas fa-building"></i>
+                    </div>
 
-.nav > a {
+                    <h3>Cámara de Comercio</h3>
 
-    color: var(--dark);
+                    <p>
+                        Apoyo en trámites relacionados con empresas
+                        y establecimientos comerciales.
+                    </p>
 
-    font-size: 14px;
+                    <ul>
+                        <li>Constitución de empresas</li>
+                        <li>SAS y ESAL</li>
+                        <li>Renovaciones</li>
+                        <li>Actualización de información</li>
+                        <li>Cambio de propietario</li>
+                    </ul>
 
-    font-weight: 600;
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20Cámara%20de%20Comercio."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-    transition: 0.3s;
-}
+                </div>
 
-.nav > a:hover {
+            </article>
 
-    color: var(--secondary);
-}
 
+            <!-- DIAN -->
 
-.nav-whatsapp {
+            <article class="service-card">
 
-    background: var(--secondary);
+                <div class="service-image">
 
-    color: white !important;
+                    <img src="images/dian.jpg"
+                         alt="DIAN y RUT">
 
-    padding:
-        11px 18px;
+                </div>
 
-    border-radius: 30px;
+                <div class="service-content">
 
-    display: flex;
+                    <div class="service-icon">
+                        <i class="fas fa-file-invoice"></i>
+                    </div>
 
-    align-items: center;
+                    <h3>DIAN y RUT</h3>
 
-    gap: 7px;
-}
+                    <p>
+                        Orientación y gestión de diferentes trámites
+                        relacionados con la DIAN.
+                    </p>
 
-.nav-whatsapp:hover {
+                    <ul>
+                        <li>RUT por primera vez</li>
+                        <li>Actualización del RUT</li>
+                        <li>Citas DIAN</li>
+                        <li>RUT para extranjeros</li>
+                        <li>Declaraciones</li>
+                    </ul>
 
-    transform: translateY(-2px);
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20trámites%20DIAN."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-    box-shadow:
-        0 8px 20px
-        rgba(0,168,120,0.25);
-}
+                </div>
 
+            </article>
 
-/* MENU MOBILE */
 
-.menu-toggle {
+            <!-- SANIDAD -->
 
-    display: none;
+            <article class="service-card">
 
-    border: none;
+                <div class="service-image">
 
-    background: none;
+                    <img src="images/sanidad.jpg"
+                         alt="Sanidad">
 
-    font-size: 25px;
+                </div>
 
-    color: var(--primary);
+                <div class="service-content">
 
-    cursor: pointer;
-}
+                    <div class="service-icon">
+                        <i class="fas fa-heart-pulse"></i>
+                    </div>
 
+                    <h3>Sanidad</h3>
 
-/* =========================================================
-   HERO
-========================================================= */
+                    <p>
+                        Gestión y orientación relacionada con
+                        requisitos sanitarios para establecimientos.
+                    </p>
 
-.hero {
+                    <ul>
+                        <li>Concepto sanitario</li>
+                        <li>Visitas sanitarias</li>
+                        <li>Planes de saneamiento</li>
+                        <li>Manipulación de alimentos</li>
+                    </ul>
 
-    min-height: 720px;
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20Sanidad."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-    padding-top: 82px;
+                </div>
 
-    display: flex;
+            </article>
 
-    align-items: center;
 
-    position: relative;
+            <!-- USO DE SUELOS -->
 
-    background:
+            <article class="service-card">
 
-        linear-gradient(
-            110deg,
-            rgba(11,41,73,0.97),
-            rgba(18,60,105,0.82)
-        ),
+                <div class="service-image">
 
-        url("images/portada.jpg")
-        center / cover no-repeat;
-}
+                    <img src="images/uso-suelos.jpg"
+                         alt="Uso de Suelos">
 
-.hero-content {
+                </div>
 
-    position: relative;
+                <div class="service-content">
 
-    z-index: 2;
-}
+                    <div class="service-icon">
+                        <i class="fas fa-map-location-dot"></i>
+                    </div>
 
-.hero-text {
+                    <h3>Uso de Suelos</h3>
 
-    max-width: 700px;
+                    <p>
+                        Orientación sobre el uso permitido para
+                        actividades comerciales.
+                    </p>
 
-    color: white;
-}
+                    <ul>
+                        <li>Consulta de uso</li>
+                        <li>Orientación del trámite</li>
+                        <li>Documentación</li>
+                    </ul>
 
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20Uso%20de%20Suelos."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-.badge {
+                </div>
 
-    display: inline-block;
+            </article>
 
-    padding:
-        8px 15px;
 
-    border-radius: 30px;
+            <!-- BOMBEROS -->
 
-    background:
-        rgba(255,255,255,0.12);
+            <article class="service-card">
 
-    border:
-        1px solid
-        rgba(255,255,255,0.2);
+                <div class="service-image">
 
-    font-size: 12px;
+                    <img src="images/bomberos.jpg"
+                         alt="Bomberos">
 
-    font-weight: 700;
+                </div>
 
-    letter-spacing: 1.5px;
+                <div class="service-content">
 
-    margin-bottom: 22px;
-}
+                    <div class="service-icon">
+                        <i class="fas fa-fire-extinguisher"></i>
+                    </div>
 
+                    <h3>Bomberos</h3>
 
-.hero h1 {
+                    <p>
+                        Apoyo con documentación y requisitos
+                        relacionados con seguridad contra incendios.
+                    </p>
 
-    font-size:
-        clamp(48px, 7vw, 82px);
+                    <ul>
+                        <li>Conceptos</li>
+                        <li>Certificados</li>
+                        <li>Capacitaciones</li>
+                        <li>Extintores</li>
+                    </ul>
 
-    line-height: 0.98;
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20Bomberos."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-    margin-bottom: 25px;
+                </div>
 
-    letter-spacing: -3px;
-}
+            </article>
 
-.hero h1 span {
 
-    color: var(--accent);
-}
+            <!-- SAYCO -->
 
+            <article class="service-card">
 
-.hero p {
+                <div class="service-image">
 
-    font-size: 19px;
+                    <img src="images/sayco.jpg"
+                         alt="SAYCO y ACINPRO">
 
-    max-width: 620px;
+                </div>
 
-    color:
-        rgba(255,255,255,0.88);
+                <div class="service-content">
 
-    margin-bottom: 35px;
-}
+                    <div class="service-icon">
+                        <i class="fas fa-music"></i>
+                    </div>
 
+                    <h3>SAYCO y ACINPRO</h3>
 
-.hero-buttons {
+                    <p>
+                        Orientación para establecimientos que
+                        requieren realizar este trámite.
+                    </p>
 
-    display: flex;
+                    <ul>
+                        <li>Solicitud</li>
+                        <li>Documentación</li>
+                        <li>Orientación del proceso</li>
+                    </ul>
 
-    gap: 14px;
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20SAYCO%20y%20ACINPRO."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-    flex-wrap: wrap;
-}
+                </div>
 
+            </article>
 
-/* =========================================================
-   BOTONES
-========================================================= */
 
-.btn {
+            <!-- PLANES -->
 
-    display: inline-flex;
+            <article class="service-card">
 
-    align-items: center;
+                <div class="service-image">
 
-    justify-content: center;
+                    <img src="images/emergencia.jpg"
+                         alt="Planes de emergencia">
 
-    gap: 9px;
+                </div>
 
-    padding:
-        14px 23px;
+                <div class="service-content">
 
-    border-radius: 9px;
+                    <div class="service-icon">
+                        <i class="fas fa-triangle-exclamation"></i>
+                    </div>
 
-    font-weight: 700;
+                    <h3>Planes de emergencia</h3>
 
-    transition: 0.3s;
+                    <p>
+                        Documentación para apoyar la preparación
+                        de establecimientos ante emergencias.
+                    </p>
 
-    border: none;
-}
+                    <ul>
+                        <li>Plan de emergencia</li>
+                        <li>Señalización</li>
+                        <li>Documentación</li>
+                    </ul>
 
-.btn-primary {
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20Planes%20de%20Emergencia."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-    background: var(--accent);
+                </div>
 
-    color: var(--dark);
-}
+            </article>
 
-.btn-primary:hover {
 
-    transform: translateY(-3px);
+            <!-- TRÁNSITO -->
 
-    box-shadow:
-        0 10px 25px
-        rgba(244,185,66,0.25);
-}
+            <article class="service-card">
 
-.btn-whatsapp {
+                <div class="service-image">
 
-    background: var(--secondary);
+                    <img src="images/transito.jpg"
+                         alt="Trámites de tránsito">
 
-    color: white;
-}
+                </div>
 
-.btn-whatsapp:hover {
+                <div class="service-content">
 
-    transform: translateY(-3px);
+                    <div class="service-icon">
+                        <i class="fas fa-car"></i>
+                    </div>
 
-    box-shadow:
-        0 10px 25px
-        rgba(0,168,120,0.3);
-}
+                    <h3>Trámites de tránsito</h3>
 
-.btn-light {
+                    <p>
+                        Apoyo y orientación para diferentes
+                        trámites relacionados con vehículos.
+                    </p>
 
-    background: white;
+                    <ul>
+                        <li>SOAT</li>
+                        <li>Comparendos</li>
+                        <li>Certificados</li>
+                        <li>Consultas</li>
+                    </ul>
 
-    color: var(--primary);
-}
+                    <a href="https://wa.me/573238593254?text=Hola,%20quiero%20información%20sobre%20Trámites%20de%20Tránsito."
+                       target="_blank"
+                       class="service-link">
+                        Solicitar información
+                        <i class="fas fa-arrow-right"></i>
+                    </a>
 
-.btn-light:hover {
+                </div>
 
-    transform: translateY(-3px);
-}
+            </article>
 
+        </div>
 
-/* =========================================================
-   BENEFICIOS
-========================================================= */
+    </div>
 
-.benefits {
+</section>
 
-    position: relative;
 
-    margin-top: -60px;
+<!-- =========================
+     SOBRE NOSOTROS
+========================= -->
 
-    z-index: 5;
-}
+<section class="about section" id="nosotros">
 
-.benefits-grid {
+    <div class="container about-grid">
 
-    display: grid;
+        <div class="about-image">
 
-    grid-template-columns:
-        repeat(3, 1fr);
+            <!-- ESPACIO PARA FOTO DE LA OFICINA -->
 
-    background: white;
+            <img src="images/oficina.jpg"
+                 alt="Oficina GESTIÓN EMPRESARIAL-360">
 
-    border-radius: var(--radius);
+            <div class="experience">
+                <strong>360°</strong>
+                <span>Soluciones para tu negocio</span>
+            </div>
 
-    box-shadow: var(--shadow);
+        </div>
 
-    overflow: hidden;
-}
 
-.benefit {
+        <div class="about-content">
 
-    display: flex;
+            <span class="section-label">
+                CONÓCENOS
+            </span>
 
-    align-items: center;
+            <h2>
+                Estamos para ayudarte a
+                <strong>gestionar tu negocio.</strong>
+            </h2>
 
-    gap: 18px;
+            <p>
+                En GESTIÓN EMPRESARIAL-360 ofrecemos apoyo y orientación
+                en diferentes trámites que necesitan empresarios,
+                comerciantes y establecimientos.
+            </p>
 
-    padding: 28px;
+            <p>
+                Nuestro objetivo es facilitar tus procesos,
+                ayudarte a organizar la documentación y acompañarte
+                durante la gestión.
+            </p>
 
-    border-right:
-        1px solid var(--border);
-}
 
-.benefit:last-child {
+            <div class="about-list">
 
-    border-right: none;
-}
+                <div>
+                    <i class="fas fa-circle-check"></i>
+                    Atención personalizada
+                </div>
 
-.benefit > i {
+                <div>
+                    <i class="fas fa-circle-check"></i>
+                    Gestión virtual y presencial
+                </div>
 
-    font-size: 30px;
+                <div>
+                    <i class="fas fa-circle-check"></i>
+                    Acompañamiento
+                </div>
 
-    color: var(--secondary);
-}
+                <div>
+                    <i class="fas fa-circle-check"></i>
+                    Soluciones empresariales
+                </div>
 
-.benefit h3 {
+            </div>
 
-    color: var(--dark);
 
-    font-size: 16px;
+            <a href="https://wa.me/573238593254"
+               target="_blank"
+               class="btn btn-primary">
 
-    margin-bottom: 3px;
-}
+                <i class="fab fa-whatsapp"></i>
+                Hablar con un asesor
 
-.benefit p {
+            </a>
 
-    font-size: 13px;
-}
+        </div>
 
+    </div>
 
-/* =========================================================
-   SECCIONES
-========================================================= */
+</section>
 
-.section {
 
-    padding: 110px 0;
-}
+<!-- =========================
+     LLAMADO A LA ACCIÓN
+========================= -->
 
-.section-title {
+<section class="cta">
 
-    max-width: 650px;
+    <div class="container cta-content">
 
-    margin:
-        0 auto 55px;
+        <div>
 
-    text-align: center;
-}
+            <span>
+                ¿NECESITAS REALIZAR UN TRÁMITE?
+            </span>
 
-.section-title > span,
-.section-label {
+            <h2>
+                Déjanos ayudarte.
+            </h2>
 
-    color: var(--secondary);
+            <p>
+                Escríbenos y cuéntanos qué trámite necesitas.
+            </p>
 
-    font-size: 12px;
+        </div>
 
-    font-weight: 800;
+        <a href="https://wa.me/573238593254"
+           target="_blank"
+           class="btn btn-light">
 
-    letter-spacing: 2px;
-}
+            <i class="fab fa-whatsapp"></i>
+            Contactar por WhatsApp
 
-.section-title h2 {
+        </a>
 
-    color: var(--dark);
+    </div>
 
-    font-size:
-        clamp(34px, 5vw, 50px);
+</section>
 
-    line-height: 1.1;
 
-    margin: 12px 0 15px;
-}
+<!-- =========================
+     CONTACTO
+========================= -->
 
-.section-title h2 strong {
+<section class="contact section" id="contacto">
 
-    color: var(--primary);
-}
+    <div class="container">
 
-.section-title p {
+        <div class="section-title">
 
-    font-size: 16px;
-}
+            <span>CONTACTO</span>
 
+            <h2>
+                Hablemos de tu <strong>trámite</strong>
+            </h2>
 
-/* =========================================================
-   SERVICIOS
-========================================================= */
+            <p>
+                Estamos disponibles para orientarte.
+            </p>
 
-.services {
+        </div>
 
-    background: var(--light);
-}
 
-.services-grid {
+        <div class="contact-grid">
 
-    display: grid;
 
-    grid-template-columns:
-        repeat(3, 1fr);
+            <div class="contact-card">
 
-    gap: 25px;
-}
+                <i class="fab fa-whatsapp"></i>
 
+                <h3>WhatsApp</h3>
 
-.service-card {
+                <p>323 859 3254</p>
 
-    background: white;
+                <a href="https://wa.me/573238593254"
+                   target="_blank">
+                    Escribir ahora
+                </a>
 
-    border-radius: var(--radius);
+            </div>
 
-    overflow: hidden;
 
-    box-shadow:
-        0 5px 20px
-        rgba(0,0,0,0.05);
+            <div class="contact-card">
 
-    transition: 0.35s;
+                <i class="fas fa-phone"></i>
 
-    border:
-        1px solid
-        rgba(0,0,0,0.04);
-}
+                <h3>Teléfono</h3>
 
-.service-card:hover {
+                <p>323 859 3254</p>
 
-    transform: translateY(-8px);
+                <a href="tel:+573238593254">
+                    Llamar
+                </a>
 
-    box-shadow:
-        0 18px 40px
-        rgba(0,0,0,0.10);
-}
+            </div>
 
 
-/* IMAGEN DEL SERVICIO */
+            <div class="contact-card">
 
-.service-image {
+                <i class="fas fa-location-dot"></i>
 
-    height: 190px;
+                <h3>Ubicación</h3>
 
-    overflow: hidden;
+                <p>
+                    Bogotá D.C., Colombia
+                </p>
 
-    background:
-        linear-gradient(
-            135deg,
-            var(--primary),
-            var(--secondary)
-        );
-}
+                <a href="#">
+                    Ver ubicación
+                </a>
 
-.service-image img {
+            </div>
 
-    width: 100%;
-    height: 100%;
 
-    object-fit: cover;
+            <div class="contact-card">
 
-    transition: 0.5s;
-}
+                <i class="fas fa-clock"></i>
 
-.service-card:hover
-.service-image img {
+                <h3>Horario</h3>
 
-    transform: scale(1.06);
-}
+                <p>
+                    Lunes a viernes<br>
+                    9:00 AM – 5:00 PM
+                </p>
 
+            </div>
 
-/* CONTENIDO */
+        </div>
 
-.service-content {
+    </div>
 
-    padding: 25px;
-}
+</section>
 
-.service-icon {
 
-    width: 48px;
-    height: 48px;
+<!-- =========================
+     FOOTER
+========================= -->
 
-    display: flex;
+<footer class="footer">
 
-    align-items: center;
-    justify-content: center;
+    <div class="container footer-grid">
 
-    border-radius: 12px;
 
-    background:
-        rgba(0,168,120,0.10);
+        <div class="footer-brand">
 
-    color: var(--secondary);
+            <!-- LOGO -->
 
-    font-size: 20px;
+            <img src="images/logo.png"
+                 alt="GESTIÓN EMPRESARIAL-360">
 
-    margin-bottom: 15px;
-}
+            <p>
+                Soluciones empresariales y gestión de trámites
+                para tu negocio.
+            </p>
 
-.service-content h3 {
+            <div class="social">
 
-    color: var(--dark);
+                <a href="#" aria-label="Facebook">
+                    <i class="fab fa-facebook-f"></i>
+                </a>
 
-    font-size: 21px;
+                <a href="#" aria-label="Instagram">
+                    <i class="fab fa-instagram"></i>
+                </a>
 
-    margin-bottom: 9px;
-}
+                <a href="#" aria-label="TikTok">
+                    <i class="fab fa-tiktok"></i>
+                </a>
 
-.service-content p {
+                <a href="https://wa.me/573238593254"
+                   target="_blank"
+                   aria-label="WhatsApp">
+                    <i class="fab fa-whatsapp"></i>
+                </a>
 
-    font-size: 14px;
+            </div>
 
-    margin-bottom: 15px;
-}
+        </div>
 
-.service-content ul {
 
-    list-style: none;
+        <div class="footer-links">
 
-    margin-bottom: 20px;
-}
+            <h3>Enlaces</h3>
 
-.service-content li {
+            <a href="#inicio">Inicio</a>
+            <a href="#servicios">Servicios</a>
+            <a href="#nosotros">Nosotros</a>
+            <a href="#contacto">Contacto</a>
 
-    font-size: 13px;
+        </div>
 
-    margin-bottom: 6px;
-}
 
-.service-content li::before {
+        <div class="footer-links">
 
-    content: "✓";
+            <h3>Servicios</h3>
 
-    color: var(--secondary);
+            <a href="#servicios">Cámara de Comercio</a>
+            <a href="#servicios">DIAN</a>
+            <a href="#servicios">Sanidad</a>
+            <a href="#servicios">Bomberos</a>
+            <a href="#servicios">Tránsito</a>
 
-    font-weight: bold;
+        </div>
 
-    margin-right: 8px;
-}
 
-.service-link {
+        <div class="footer-links">
 
-    color: var(--primary);
+            <h3>Contacto</h3>
 
-    font-size: 13px;
+            <p>
+                <i class="fas fa-phone"></i>
+                323 859 3254
+            </p>
 
-    font-weight: 800;
+            <p>
+                <i class="fas fa-location-dot"></i>
+                Bogotá D.C.
+            </p>
 
-    display: inline-flex;
+            <p>
+                <i class="fas fa-clock"></i>
+                9:00 AM – 5:00 PM
+            </p>
 
-    align-items: center;
+        </div>
 
-    gap: 7px;
-}
+    </div>
 
-.service-link:hover {
 
-    color: var(--secondary);
-}
+    <div class="footer-bottom">
 
+        <p>
+            © 2026 GESTIÓN EMPRESARIAL-360.
+            Todos los derechos reservados.
+        </p>
 
-/* =========================================================
-   SOBRE NOSOTROS
-========================================================= */
+    </div>
 
-.about-grid {
+</footer>
 
-    display: grid;
 
-    grid-template-columns:
-        1fr 1fr;
+<!-- =========================
+     BOTÓN FLOTANTE WHATSAPP
+========================= -->
 
-    gap: 80px;
+<a href="https://wa.me/573238593254"
+   class="floating-whatsapp"
+   target="_blank"
+   aria-label="Contactar por WhatsApp">
 
-    align-items: center;
-}
+    <i class="fab fa-whatsapp"></i>
 
+</a>
 
-.about-image {
 
-    position: relative;
-}
+<!-- JAVASCRIPT MENÚ -->
 
-.about-image > img {
+<script>
 
-    width: 100%;
+const menuToggle = document.getElementById("menuToggle");
+const nav = document.getElementById("nav");
 
-    height: 520px;
+menuToggle.addEventListener("click", () => {
 
-    object-fit: cover;
+    nav.classList.toggle("active");
 
-    border-radius:
-        25px;
+});
 
-    box-shadow:
-        0 20px 50px
-        rgba(0,0,0,0.12);
-}
+document.querySelectorAll(".nav a").forEach(link => {
 
+    link.addEventListener("click", () => {
 
-.experience {
+        nav.classList.remove("active");
 
-    position: absolute;
+    });
 
-    bottom: 30px;
+});
 
-    right: -25px;
+</script>
 
-    background:
-        var(--primary);
-
-    color: white;
-
-    padding: 20px 25px;
-
-    border-radius: 15px;
-
-    box-shadow: var(--shadow);
-
-    display: flex;
-
-    flex-direction: column;
-}
-
-.experience strong {
-
-    font-size: 30px;
-
-    color: var(--accent);
-
-    line-height: 1;
-}
-
-.experience span {
-
-    font-size: 12px;
-
-    margin-top: 5px;
-}
-
-
-.about-content h2 {
-
-    color: var(--dark);
-
-    font-size:
-        clamp(34px, 5vw, 50px);
-
-    line-height: 1.1;
-
-    margin:
-        12px 0 25px;
-}
-
-.about-content h2 strong {
-
-    color: var(--primary);
-}
-
-.about-content p {
-
-    margin-bottom: 15px;
-}
-
-
-.about-list {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(2, 1fr);
-
-    gap: 12px;
-
-    margin: 25px 0 30px;
-}
-
-.about-list div {
-
-    font-size: 14px;
-
-    font-weight: 600;
-
-    color: var(--dark);
-}
-
-.about-list i {
-
-    color: var(--secondary);
-
-    margin-right: 7px;
-}
-
-
-/* =========================================================
-   CTA
-========================================================= */
-
-.cta {
-
-    padding: 70px 0;
-
-    background:
-        linear-gradient(
-            110deg,
-            var(--primary-dark),
-            var(--primary)
-        );
-
-    color: white;
-}
-
-.cta-content {
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: space-between;
-
-    gap: 30px;
-}
-
-.cta span {
-
-    font-size: 11px;
-
-    font-weight: 800;
-
-    letter-spacing: 2px;
-
-    color: var(--accent);
-}
-
-.cta h2 {
-
-    font-size: 40px;
-
-    margin: 5px 0;
-}
-
-.cta p {
-
-    color:
-        rgba(255,255,255,0.75);
-}
-
-
-/* =========================================================
-   CONTACTO
-========================================================= */
-
-.contact {
-
-    background: white;
-}
-
-.contact-grid {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(4, 1fr);
-
-    gap: 20px;
-}
-
-.contact-card {
-
-    text-align: center;
-
-    padding: 30px 20px;
-
-    border:
-        1px solid
-        var(--border);
-
-    border-radius: var(--radius);
-
-    transition: 0.3s;
-}
-
-.contact-card:hover {
-
-    transform: translateY(-5px);
-
-    box-shadow: var(--shadow);
-}
-
-.contact-card > i {
-
-    font-size: 30px;
-
-    color: var(--secondary);
-
-    margin-bottom: 15px;
-}
-
-.contact-card h3 {
-
-    color: var(--dark);
-
-    margin-bottom: 5px;
-}
-
-.contact-card p {
-
-    font-size: 13px;
-
-    margin-bottom: 10px;
-}
-
-.contact-card a {
-
-    color: var(--primary);
-
-    font-weight: 700;
-
-    font-size: 13px;
-}
-
-
-/* =========================================================
-   FOOTER
-========================================================= */
-
-.footer {
-
-    background:
-        #101820;
-
-    color:
-        rgba(255,255,255,0.7);
-
-    padding-top: 70px;
-}
-
-.footer-grid {
-
-    display: grid;
-
-    grid-template-columns:
-        2fr 1fr 1fr 1fr;
-
-    gap: 50px;
-
-    padding-bottom: 50px;
-}
-
-
-.footer-brand img {
-
-    width: 65px;
-
-    margin-bottom: 18px;
-}
-
-.footer-brand p {
-
-    max-width: 300px;
-
-    font-size: 14px;
-}
-
-
-.social {
-
-    display: flex;
-
-    gap: 10px;
-
-    margin-top: 20px;
-}
-
-.social a {
-
-    width: 38px;
-    height: 38px;
-
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    border-radius: 50%;
-
-    background:
-        rgba(255,255,255,0.08);
-
-    color: white;
-
-    transition: 0.3s;
-}
-
-.social a:hover {
-
-    background: var(--secondary);
-
-    transform: translateY(-3px);
-}
-
-
-.footer-links {
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 9px;
-}
-
-.footer-links h3 {
-
-    color: white;
-
-    font-size: 16px;
-
-    margin-bottom: 8px;
-}
-
-.footer-links a {
-
-    font-size: 13px;
-
-    transition: 0.3s;
-}
-
-.footer-links a:hover {
-
-    color: var(--accent);
-}
-
-.footer-links p {
-
-    font-size: 13px;
-}
-
-
-.footer-bottom {
-
-    border-top:
-        1px solid
-        rgba(255,255,255,0.08);
-
-    text-align: center;
-
-    padding: 20px;
-
-    font-size: 12px;
-}
-
-
-/* =========================================================
-   WHATSAPP FLOTANTE
-========================================================= */
-
-.floating-whatsapp {
-
-    position: fixed;
-
-    right: 22px;
-    bottom: 22px;
-
-    width: 62px;
-    height: 62px;
-
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    background:
-        #25D366;
-
-    color: white;
-
-    border-radius: 50%;
-
-    font-size: 32px;
-
-    z-index: 999;
-
-    box-shadow:
-        0 8px 25px
-        rgba(0,0,0,0.2);
-
-    transition: 0.3s;
-}
-
-.floating-whatsapp:hover {
-
-    transform:
-        translateY(-5px)
-        scale(1.05);
-}
-
-
-/* =========================================================
-   RESPONSIVE
-========================================================= */
-
-@media (max-width: 1000px) {
-
-    .services-grid {
-
-        grid-template-columns:
-            repeat(2, 1fr);
-    }
-
-    .contact-grid {
-
-        grid-template-columns:
-            repeat(2, 1fr);
-    }
-
-    .about-grid {
-
-        gap: 40px;
-    }
-
-    .footer-grid {
-
-        grid-template-columns:
-            repeat(2, 1fr);
-    }
-}
-
-
-@media (max-width: 768px) {
-
-    .menu-toggle {
-
-        display: block;
-    }
-
-
-    .nav {
-
-        position: absolute;
-
-        top: 82px;
-        left: 0;
-
-        width: 100%;
-
-        background: white;
-
-        padding: 20px;
-
-        flex-direction: column;
-
-        align-items: stretch;
-
-        gap: 15px;
-
-        box-shadow:
-            0 15px 30px
-            rgba(0,0,0,0.08);
-
-        display: none;
-    }
-
-    .nav.active {
-
-        display: flex;
-    }
-
-    .nav > a {
-
-        padding: 8px;
-    }
-
-
-    .hero {
-
-        min-height: 650px;
-    }
-
-    .hero h1 {
-
-        letter-spacing: -2px;
-    }
-
-
-    .benefits {
-
-        margin-top: 0;
-
-        padding-top: 20px;
-    }
-
-    .benefits-grid {
-
-        grid-template-columns: 1fr;
-    }
-
-    .benefit {
-
-        border-right: none;
-
-        border-bottom:
-            1px solid var(--border);
-    }
-
-    .benefit:last-child {
-
-        border-bottom: none;
-    }
-
-
-    .services-grid {
-
-        grid-template-columns: 1fr;
-    }
-
-
-    .about-grid {
-
-        grid-template-columns: 1fr;
-    }
-
-    .about-image > img {
-
-        height: 400px;
-    }
-
-    .experience {
-
-        right: 15px;
-    }
-
-
-    .cta-content {
-
-        flex-direction: column;
-
-        align-items: flex-start;
-    }
-
-    .cta h2 {
-
-        font-size: 32px;
-    }
-
-
-    .contact-grid {
-
-        grid-template-columns: 1fr;
-    }
-
-
-    .footer-grid {
-
-        grid-template-columns: 1fr;
-    }
-
-}
-
-
-@media (max-width: 480px) {
-
-    .logo {
-
-        width: 45px;
-        height: 45px;
-    }
-
-    .logo-text strong {
-
-        font-size: 14px;
-    }
-
-    .logo-text span {
-
-        font-size: 10px;
-    }
-
-    .hero {
-
-        min-height: 620px;
-    }
-
-    .hero h1 {
-
-        font-size: 46px;
-    }
-
-    .hero p {
-
-        font-size: 16px;
-    }
-
-    .hero-buttons {
-
-        flex-direction: column;
-
-        align-items: stretch;
-    }
-
-    .btn {
-
-        width: 100%;
-    }
-
-    .section {
-
-        padding: 75px 0;
-    }
-
-    .about-list {
-
-        grid-template-columns: 1fr;
-    }
-
-    .floating-whatsapp {
-
-        width: 55px;
-        height: 55px;
-
-        font-size: 27px;
-
-        right: 15px;
-        bottom: 15px;
-    }
-
-}
+</body>
+</html>
 ```
