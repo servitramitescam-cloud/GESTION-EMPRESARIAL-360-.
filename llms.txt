@@ -4,14 +4,14 @@
 
 ## Servicios
 
-- [Cámara de Comercio](https://www.gestionempresarial360.com.co/servicios/camara-de-comercio.html): Constitución de empresas y SAS, matrícula y renovación mercantil, ESAL, cambios de propietario y actualizaciones ante la Cámara de Comercio de Bogotá.
-- [DIAN y RUT](https://www.gestionempresarial360.com.co/servicios/dian-rut.html): Inscripción y actualización del RUT, RUT para extranjeros, citas DIAN y orientación en declaraciones para personas naturales y empresas.
-- [Sanidad](https://www.gestionempresarial360.com.co/servicios/sanidad.html): Orientación para obtener el concepto sanitario: preparación de visitas, plan de saneamiento básico y curso de manipulación de alimentos.
-- [Uso de Suelos](https://www.gestionempresarial360.com.co/servicios/uso-de-suelos.html): Verificamos si tu actividad comercial está permitida en la dirección de tu local según la norma urbanística de Bogotá antes de abrir o trasladarte.
-- [Bomberos](https://www.gestionempresarial360.com.co/servicios/bomberos.html): Apoyo para el concepto técnico de Bomberos: extintores, señalización, capacitaciones y documentación de seguridad contra incendios.
-- [SAYCO y ACINPRO](https://www.gestionempresarial360.com.co/servicios/sayco-acinpro.html): Orientación para obtener la licencia de comunicación pública de la música ante SAYCO y ACINPRO (OSA) para tu negocio.
-- [Planes de emergencia](https://www.gestionempresarial360.com.co/servicios/planes-de-emergencia.html): Elaboramos el plan de emergencias de tu negocio: análisis de riesgos, rutas de evacuación, brigada y señalización.
-- [Trámites de tránsito](https://www.gestionempresarial360.com.co/servicios/transito.html): Apoyo con SOAT, consulta y gestión de comparendos, certificados y consultas de vehículos en RUNT y SIMIT.
+- [Cámara de Comercio](https://www.servitramites.com/servicios/camara-de-comercio.html): Constitución de empresas y SAS, matrícula y renovación mercantil, ESAL, cambios de propietario y actualizaciones ante la Cámara de Comercio de Bogotá.
+- [DIAN y RUT](https://www.servitramites.com/servicios/dian-rut.html): Inscripción y actualización del RUT, RUT para extranjeros, citas DIAN y orientación en declaraciones para personas naturales y empresas.
+- [Sanidad](https://www.servitramites.com/servicios/sanidad.html): Orientación para obtener el concepto sanitario: preparación de visitas, plan de saneamiento básico y curso de manipulación de alimentos.
+- [Uso de Suelos](https://www.servitramites.com/servicios/uso-de-suelos.html): Verificamos si tu actividad comercial está permitida en la dirección de tu local según la norma urbanística de Bogotá antes de abrir o trasladarte.
+- [Bomberos](https://www.servitramites.com/servicios/bomberos.html): Apoyo para el concepto técnico de Bomberos: extintores, señalización, capacitaciones y documentación de seguridad contra incendios.
+- [SAYCO y ACINPRO](https://www.servitramites.com/servicios/sayco-acinpro.html): Orientación para obtener la licencia de comunicación pública de la música ante SAYCO y ACINPRO (OSA) para tu negocio.
+- [Planes de emergencia](https://www.servitramites.com/servicios/planes-de-emergencia.html): Elaboramos el plan de emergencias de tu negocio: análisis de riesgos, rutas de evacuación, brigada y señalización.
+- [Trámites de tránsito](https://www.servitramites.com/servicios/transito.html): Apoyo con SOAT, consulta y gestión de comparendos, certificados y consultas de vehículos en RUNT y SIMIT.
 
 ## Contacto
 
