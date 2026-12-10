@@ -1,0 +1,30 @@
+name: Alertas de vencimientos
+
+on:
+  schedule:
+    # Todos los días a las 7:00 a. m. hora de Bogotá (12:00 UTC)
+    - cron: "0 12 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  alertas:
+    runs-on: ubuntu-latest
+    # No corre hasta que se configuren los secretos (ver seguimiento/LEEME.md)
+    if: ${{ vars.ALERTAS_ACTIVAS == 'si' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Enviar resumen de vencimientos
+        run: node scripts/alertas-vencimientos.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERTA_EMAIL_PARA: ${{ secrets.ALERTA_EMAIL_PARA }}
+          ALERTA_EMAIL_DE: ${{ secrets.ALERTA_EMAIL_DE }}
+          PANEL_URL: ${{ vars.PANEL_URL }}

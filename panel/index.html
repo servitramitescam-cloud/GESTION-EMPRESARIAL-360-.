@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel de seguimiento · Gestión Empresarial 360</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <!-- Ingreso -->
+  <section id="vista-login" class="login" hidden>
+    <form id="form-login" class="tarjeta login-caja">
+      <h1>Panel de seguimiento</h1>
+      <p class="sutil">Acceso solo para el equipo.</p>
+      <label>Correo <input type="email" name="email" required autocomplete="username"></label>
+      <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
+      <button type="submit" class="btn primario">Entrar</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- Aplicación -->
+  <div id="vista-app" hidden>
+    <header class="barra">
+      <strong>Gestión Empresarial 360 · Seguimiento</strong>
+      <nav>
+        <button class="pestana activa" data-vista="resumen">Vencimientos</button>
+        <button class="pestana" data-vista="clientes">Clientes</button>
+        <button class="pestana" data-vista="tramites">Trámites</button>
+      </nav>
+      <span class="usuario"><span id="usuario-email"></span>
+        <button id="btn-salir" class="btn enlace">Salir</button></span>
+    </header>
+
+    <main>
+      <!-- Vencimientos -->
+      <section id="vista-resumen" class="vista">
+        <div class="kpis">
+          <div class="kpi rojo"><span id="kpi-vencidos">0</span>Vencidos</div>
+          <div class="kpi naranja"><span id="kpi-hoy">0</span>Vencen hoy</div>
+          <div class="kpi amarillo"><span id="kpi-proximos">0</span>Por vencer</div>
+          <div class="kpi verde"><span id="kpi-aldia">0</span>Al día</div>
+        </div>
+        <div class="filtros">
+          <select id="filtro-semaforo">
+            <option value="alerta">Vencidos y por vencer</option>
+            <option value="">Todos</option>
+            <option value="vencido">Solo vencidos</option>
+            <option value="vence_hoy">Vencen hoy</option>
+            <option value="por_vencer">Por vencer</option>
+            <option value="al_dia">Al día</option>
+          </select>
+          <button id="btn-csv" class="btn">Descargar CSV</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-vencimientos"></table></div>
+      </section>
+
+      <!-- Clientes -->
+      <section id="vista-clientes" class="vista" hidden>
+        <div class="filtros">
+          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre, documento, negocio o teléfono">
+          <button id="btn-nuevo-cliente" class="btn primario">+ Nuevo cliente</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-clientes"></table></div>
+      </section>
+
+      <!-- Trámites -->
+      <section id="vista-tramites" class="vista" hidden>
+        <div class="filtros">
+          <input id="buscar-tramite" type="search" placeholder="Buscar por cliente, tipo o radicado">
+          <select id="filtro-estado">
+            <option value="">Todos los estados</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="en_proceso">En proceso</option>
+            <option value="radicado">Radicado</option>
+            <option value="aprobado">Aprobado</option>
+            <option value="rechazado">Rechazado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+          <button id="btn-nuevo-tramite" class="btn primario">+ Nuevo trámite</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-tramites"></table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ventana para formularios -->
+  <dialog id="modal">
+    <form id="modal-form" method="dialog">
+      <h2 id="modal-titulo"></h2>
+      <div id="modal-cuerpo"></div>
+      <p id="modal-error" class="error" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="btn" id="modal-cancelar">Cerrar</button>
+        <button type="submit" class="btn primario" id="modal-guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
