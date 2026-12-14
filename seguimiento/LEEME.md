@@ -1,0 +1,101 @@
+# Mini CRM de clientes y vencimientos (versión 1)
+
+Página privada, solo para administradores, para guardar los clientes, los trámites que
+se les hacen y la fecha en que vence cada documento, con aviso por correo antes del
+vencimiento.
+
+## Cómo está armado
+
+| Parte | Dónde | Qué hace |
+|---|---|---|
+| Base de datos | Supabase (PostgreSQL, plan gratuito) · `supabase/schema.sql` | Administradores, líneas, servicios, clientes, trámites y registro de avisos. Seguridad por filas (RLS): solo los correos de la tabla `administradores` ven o cambian datos. |
+| Panel | `panel/` (HTML + JavaScript, sin instalar nada) | Se publica con el sitio en `https://www.servitramitescamaradecomercio.com/panel/`, con `noindex` para que no salga en Google. Si entra alguien que no es administrador, se le cierra la sesión. |
+| Aviso por correo | `scripts/alertas-vencimientos.mjs` + `.github/workflows/alertas-vencimientos.yml` | Cada día a las 7:00 a. m. (Bogotá) revisa los vencimientos y, si hay novedades, envía un correo a los administradores. |
+
+### Catálogo: líneas y servicios
+
+- Una **línea** es el grupo (ej.: *RUNT*, *Cámara de Comercio*).
+- Un **servicio** es el subgrupo dentro de la línea (ej.: *RUNT → Trámite de matrícula*).
+- Cada servicio tiene dos valores que se cambian desde la pestaña **Catálogo**:
+  - **Duración del documento** en meses (por defecto 12 = un año). Se puede marcar
+    *El documento no vence*.
+  - **Avisar por correo** cuántos días antes (por defecto 15).
+- Las líneas y servicios no se borran si ya tienen trámites: se marcan como inactivos.
+
+El esquema trae solo dos ejemplos (Cámara de Comercio → Renovación de matrícula mercantil,
+RUNT → Trámite de matrícula). El listado real se carga desde el panel.
+
+### Clientes
+
+Solo lo necesario para ubicarlos: nombre o razón social, tipo y número de documento,
+celular/WhatsApp, correo, dirección, ciudad y una nota opcional.
+
+### Trámites y semáforo
+
+Cada trámite une un cliente con un servicio. Tiene estado (en proceso, finalizado,
+cancelado), una referencia opcional (placa, radicado, matrícula…), fecha de expedición y
+fecha de vencimiento. Si la fecha de vencimiento se deja vacía, se calcula sola: expedición +
+duración del servicio.
+
+- **Vencido**: la fecha ya pasó.
+- **Por vencer**: faltan los días de aviso del servicio o menos (15 por defecto).
+- **Al día**: todo lo demás.
+
+**Renovar** crea el trámite nuevo y saca al anterior de las alertas.
+
+### Aviso por correo
+
+Se manda un correo cuando un documento entra en *por vencer* (15 días antes, o lo que diga
+el servicio) y otro si llega a vencerse. El correo trae la lista completa de pendientes.
+Cada aviso se envía una sola vez; si se cambia la fecha de vencimiento, vuelve a avisar.
+
+## Puesta en marcha
+
+Ya hecho (14/12/2026):
+- Proyecto de Supabase `crm-clientes` (organización "Gestion Empresarial 360", plan gratis),
+  URL `https://tkakdtztdqtxxqksuhdy.supabase.co`, con `supabase/schema.sql` cargado.
+- Administrador registrado en la tabla `administradores`; registro público desactivado;
+  Site URL = `https://www.servitramitescamaradecomercio.com/panel/`.
+- `panel/config.js` ya tiene la URL y la clave pública (publishable).
+- Dominio agregado en Resend (falta verificarlo con los registros DNS).
+
+Pendiente:
+
+1. **DNS en Porkbun** (Domain Management → DNS) para que los correos salgan del dominio:
+
+   | Tipo | Host | Valor |
+   |---|---|---|
+   | TXT | `resend._domainkey` | el valor DKIM que muestra Resend (empieza por `p=MIGf…`) |
+   | CNAME | `rsend` | `rsend-sae1.forge.rmta.net` |
+   | CNAME | `send` | `send.forge.rmta.net` |
+   | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+
+   Luego en Resend → Domains → *Verify*.
+2. **GitHub → Settings → Secrets and variables → Actions**
+   - *Secrets*: `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API Keys → **Secret key**)
+     y `RESEND_API_KEY` (Resend → API Keys → Create, permiso *Sending access*).
+   - *Variables*: `SUPABASE_URL` = `https://tkakdtztdqtxxqksuhdy.supabase.co`,
+     `ALERTA_EMAIL_DE` = `Gestión Empresarial-360 <avisos@servitramitescamaradecomercio.com>`,
+     `PANEL_URL` = `https://www.servitramitescamaradecomercio.com/panel/` y, al final,
+     `ALERTAS_ACTIVAS` = `si`.
+3. **Unir el PR** para publicar `/panel/`.
+4. **Invitar al administrador**: Supabase → Authentication → Users → *Invite user* con el
+   correo registrado en `administradores`. El enlace del correo abre el panel para crear la
+   contraseña. Para agregar otro administrador: insertar su correo en `administradores` e invitarlo.
+5. Probar en **Actions → Alertas de vencimientos → Run workflow**.
+
+Para ver los correos sin enviarlos: `DRY_RUN=1 DRY_RUN_DIR=previas node scripts/alertas-vencimientos.mjs`
+(con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` definidas) guarda cada correo como HTML.
+
+## Supuestos
+
+- A quién llegan los avisos (administradores y/o clientes), los textos del correo al cliente y
+  los datos del negocio se cambian en la pestaña **Ajustes**. El correo al cliente viene apagado
+  hasta que se active ahí.
+- Qué ofrecer a cada tipo de negocio se cambia en la pestaña **Ventas**. El catálogo y las
+  sugerencias iniciales salen de los servicios de la web y son un punto de partida.
+- Todos los administradores ven todos los clientes.
+- **Plan gratuito de Supabase**: pausa los proyectos que pasan una semana sin uso. La
+  revisión diaria de los avisos lo mantiene activo.
+- **Datos personales**: se guardan nombres, documentos y teléfonos. Conviene publicar una
+  política de tratamiento de datos (Ley 1581 de 2012).

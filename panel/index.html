@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel de administración · Gestión Empresarial-360</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <!-- Ingreso -->
+  <section id="vista-login" class="login" hidden>
+    <form id="form-login" class="tarjeta login-caja">
+      <h1>Panel de administración</h1>
+      <p class="sutil">Acceso solo para administradores.</p>
+      <label>Correo <input type="email" name="email" required autocomplete="username"></label>
+      <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
+      <button type="submit" class="btn primario">Entrar</button>
+      <button type="button" id="btn-olvide" class="btn enlace">Olvidé mi contraseña</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+    <form id="form-clave" class="tarjeta login-caja" hidden>
+      <h1>Nueva contraseña</h1>
+      <label>Contraseña nueva (mínimo 8 caracteres)
+        <input type="password" name="clave" required minlength="8" autocomplete="new-password"></label>
+      <button type="submit" class="btn primario">Guardar contraseña</button>
+      <p id="clave-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- Aplicación -->
+  <div id="vista-app" hidden>
+    <header class="barra">
+      <strong>Gestión Empresarial-360 · Clientes</strong>
+      <nav>
+        <button class="pestana activa" data-vista="resumen">Vencimientos</button>
+        <button class="pestana" data-vista="clientes">Clientes</button>
+        <button class="pestana" data-vista="tramites">Trámites</button>
+        <button class="pestana" data-vista="catalogo">Catálogo</button>
+        <button class="pestana" data-vista="ventas">Ventas</button>
+        <button class="pestana" data-vista="ajustes">Ajustes</button>
+      </nav>
+      <span class="usuario"><span id="usuario-email"></span>
+        <button id="btn-salir" class="btn enlace">Salir</button></span>
+    </header>
+
+    <main>
+      <!-- Vencimientos -->
+      <section id="vista-resumen" class="vista">
+        <div class="kpis">
+          <div class="kpi rojo"><span id="kpi-vencidos">0</span>Vencidos</div>
+          <div class="kpi amarillo"><span id="kpi-proximos">0</span>Por vencer</div>
+          <div class="kpi verde"><span id="kpi-aldia">0</span>Al día</div>
+        </div>
+        <div class="filtros">
+          <select id="filtro-semaforo">
+            <option value="alerta">Vencidos y por vencer</option>
+            <option value="">Todos</option>
+            <option value="vencido">Solo vencidos</option>
+            <option value="por_vencer">Por vencer</option>
+            <option value="al_dia">Al día</option>
+          </select>
+          <button id="btn-csv" class="btn">Descargar CSV</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-vencimientos"></table></div>
+      </section>
+
+      <!-- Clientes -->
+      <section id="vista-clientes" class="vista" hidden>
+        <div class="filtros">
+          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre, documento, teléfono o correo">
+          <button id="btn-nuevo-cliente" class="btn primario">+ Nuevo cliente</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-clientes"></table></div>
+      </section>
+
+      <!-- Trámites -->
+      <section id="vista-tramites" class="vista" hidden>
+        <div class="filtros">
+          <input id="buscar-tramite" type="search" placeholder="Buscar por cliente, línea, servicio o referencia">
+          <select id="filtro-estado">
+            <option value="">Todos los estados</option>
+            <option value="en_proceso">En proceso</option>
+            <option value="finalizado">Finalizado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+          <button id="btn-nuevo-tramite" class="btn primario">+ Nuevo trámite</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-tramites"></table></div>
+      </section>
+      <!-- Catálogo de líneas y servicios -->
+      <section id="vista-catalogo" class="vista" hidden>
+        <p class="sutil">Las <b>líneas</b> agrupan los <b>servicios</b> (ej.: RUNT → Trámite de matrícula).
+          En cada servicio se define cuánto dura el documento y con cuántos días de anticipación se avisa por correo.</p>
+        <div class="filtros">
+          <button id="btn-nueva-linea" class="btn">+ Nueva línea</button>
+          <button id="btn-nuevo-servicio" class="btn primario">+ Nuevo servicio</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-catalogo"></table></div>
+      </section>
+      <!-- Ventas: tipos de negocio y qué ofrecer a cada uno -->
+      <section id="vista-ventas" class="vista" hidden>
+        <p class="sutil">Según el <b>tipo de negocio</b> del cliente, el correo diario le recuerda qué más ofrecerle cuando lo llame.
+          Solo se sugieren servicios que el cliente todavía no tiene. Una sugerencia para «Cualquier negocio» aplica a todos.</p>
+        <div class="filtros">
+          <button id="btn-nuevo-tipo" class="btn">+ Tipo de negocio</button>
+          <button id="btn-nueva-sugerencia" class="btn primario">+ Sugerencia</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-ventas"></table></div>
+      </section>
+
+      <!-- Ajustes -->
+      <section id="vista-ajustes" class="vista" hidden>
+        <form id="form-ajustes" class="tarjeta">
+          <h2>Avisos por correo</h2>
+          <p class="sutil">El sistema revisa los vencimientos todos los días a las 7:00 a. m. Los días de aviso de cada servicio se cambian en la pestaña Catálogo.</p>
+          <div class="rejilla">
+            <label class="check ancho"><input type="checkbox" name="avisar_admins"> Enviar resumen a los administradores</label>
+            <label class="ancho">Correos que reciben el resumen (separados por coma; vacío = todos los administradores)
+              <input name="correos_admins" placeholder="admin@ejemplo.com, otro@ejemplo.com"></label>
+            <label class="check ancho"><input type="checkbox" name="avisar_clientes"> Enviar también un correo a cada cliente
+              (solo a los que tienen correo y aceptaron recibir avisos)</label>
+            <label class="ancho">Correo para respuestas de los clientes
+              <input name="correo_respuesta" type="email" placeholder="contacto@ejemplo.com"></label>
+            <label class="ancho">Asunto del correo al cliente<input name="asunto_cliente" required></label>
+            <label class="ancho">Mensaje al cliente (también se usa en el botón de WhatsApp)
+              <textarea name="mensaje_cliente" required rows="4"></textarea>
+              <small>Puede usar: {cliente}, {servicio}, {linea}, {fecha}, {dias}, {cuando}. El correo ya trae el saludo, una tarjeta con la fecha, el botón de WhatsApp y la despedida.</small></label>
+          </div>
+          <h2>Datos del negocio (aparecen en el correo al cliente)</h2>
+          <div class="rejilla">
+            <label>Nombre<input name="nombre_negocio" required></label>
+            <label>WhatsApp del negocio<input name="whatsapp_negocio" inputmode="tel"></label>
+            <label>Dirección<input name="direccion_negocio"></label>
+            <label>Sitio web<input name="sitio_web" type="url"></label>
+            <label class="ancho">Logo para los correos (dirección de la imagen)<input name="logo_url" type="url">
+              <small>Por defecto, el logo de la página web. Debe ser una imagen pública (PNG o JPG).</small></label>
+          </div>
+          <h2>Valores por defecto para servicios nuevos</h2>
+          <div class="rejilla">
+            <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses_defecto" required></label>
+            <label>Avisar (días antes)<input type="number" min="0" name="dias_aviso_defecto" required></label>
+          </div>
+          <div class="acciones"><button type="submit" class="btn primario">Guardar ajustes</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ventana para formularios -->
+  <dialog id="modal">
+    <form id="modal-form" method="dialog">
+      <h2 id="modal-titulo"></h2>
+      <div id="modal-cuerpo"></div>
+      <p id="modal-error" class="error" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="btn" id="modal-cancelar">Cerrar</button>
+        <button type="submit" class="btn primario" id="modal-guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
