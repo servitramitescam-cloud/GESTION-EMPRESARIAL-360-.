@@ -97,7 +97,7 @@ async function iniciar() {
   sb.auth.onAuthStateChange((_e, s) => mostrar(s));
 }
 
-let sesionActual = null;
+let sesionActual; // undefined al inicio, para que también se pinte la pantalla de ingreso sin sesión
 async function mostrar(session) {
   const email = session?.user?.email ?? null;
   if (email === sesionActual) return;
