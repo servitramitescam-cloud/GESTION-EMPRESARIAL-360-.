@@ -5,7 +5,8 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
 // La sesión vive solo en esta pestaña/navegador abierto: al cerrar el navegador se pierde.
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true },
+  // Clave propia: así una pestaña vieja del panel (versión anterior) no comparte ni cierra esta sesión.
+  auth: { storage: window.sessionStorage, storageKey: "crm-gestion360-sesion", persistSession: true, autoRefreshToken: true },
 });
 // Limpia sesiones viejas que quedaron guardadas de forma permanente antes de este cambio.
 for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
@@ -99,7 +100,11 @@ async function iniciar() {
   }
   const { data: { session } } = await sb.auth.getSession();
   mostrar(session);
-  sb.auth.onAuthStateChange((_e, s) => mostrar(s));
+  // Supabase recomienda no llamar a la base dentro de este aviso: se difiere un instante.
+  sb.auth.onAuthStateChange((evento, s) => {
+    if (evento === "SIGNED_IN") ultimoUso = Date.now();
+    setTimeout(() => mostrar(s), 0);
+  });
 }
 
 let sesionActual; // undefined al inicio, para que también se pinte la pantalla de ingreso sin sesión
@@ -111,7 +116,7 @@ async function mostrar(session) {
     // Solo administradores: si el correo no está en la tabla, se cierra la sesión.
     const { data: esAdmin, error } = await sb.rpc("es_admin");
     if (error || !esAdmin) {
-      await sb.auth.signOut();
+      await sb.auth.signOut({ scope: "local" });
       $("#vista-app").hidden = true;
       $("#vista-login").hidden = false;
       $("#login-error").textContent = "Este usuario no es administrador.";
@@ -157,24 +162,24 @@ $("#form-login").addEventListener("submit", async (e) => {
   const { error } = await sb.auth.signInWithPassword({ email: f.get("email"), password: f.get("password") });
   if (error) $("#login-error").textContent = "Correo o contraseña incorrectos.";
 });
-$("#btn-salir").addEventListener("click", () => sb.auth.signOut());
+$("#btn-salir").addEventListener("click", () => sb.auth.signOut({ scope: "local" }));
 
 // Cierre automático por inactividad (minutos configurables en Ajustes → Seguridad).
-let ultimoUso = Date.now();
+var ultimoUso = Date.now();
 for (const ev of ["mousemove", "mousedown", "keydown", "scroll", "touchstart"])
   document.addEventListener(ev, () => (ultimoUso = Date.now()), { passive: true });
 setInterval(async () => {
-  if (!sesionActual) return;
+  if (!sesionActual || document.visibilityState !== "visible") return;
   const minutos = Number(datos.ajustes.minutos_inactividad) || 15;
   if (Date.now() - ultimoUso < minutos * 60000) return;
-  await sb.auth.signOut();
+  await sb.auth.signOut({ scope: "local" });
   $("#login-error").textContent = `Por seguridad se cerró la sesión tras ${minutos} minutos sin uso.`;
 }, 30000);
 document.addEventListener("visibilitychange", () => {
   // Al volver a la pestaña se revisa enseguida, sin esperar al siguiente ciclo.
   if (document.visibilityState === "visible" && sesionActual &&
     Date.now() - ultimoUso >= (Number(datos.ajustes.minutos_inactividad) || 15) * 60000) {
-    sb.auth.signOut();
+    sb.auth.signOut({ scope: "local" });
     $("#login-error").textContent = "Por seguridad se cerró la sesión por inactividad.";
   }
 });
@@ -198,6 +203,14 @@ async function recargar() {
       tiposNegocio, sugerencias, admins });
   } catch (err) {
     console.error(err);
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session || /permission denied/i.test(err.message)) {
+      sesionActual = undefined;
+      $("#vista-app").hidden = true;
+      $("#vista-login").hidden = false;
+      $("#login-error").textContent = "La sesión se cerró. Vuelva a entrar.";
+      return;
+    }
     aviso("No se pudieron cargar los datos: " + err.message);
   }
   pintarResumen();
