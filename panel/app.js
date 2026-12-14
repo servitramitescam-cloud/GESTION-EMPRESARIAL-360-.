@@ -16,7 +16,7 @@ const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado:
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
 const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {},
-  tiposNegocio: [], sugerencias: [], admins: [] };
+  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -75,7 +75,7 @@ function llenarPlantilla(plantilla, v) {
 function enlaceWhatsApp(v) {
   const num = telefonoWa(v.telefono);
   if (!num) return "";
-  const msg = `Hola, ${String(v.cliente).split(/\s+/)[0]}. ` + llenarPlantilla(datos.ajustes.mensaje_cliente ||
+  const msg = `Hola, ${((p) => p.charAt(0) + p.slice(1).toLowerCase())(String(v.cliente).split(/\s+/)[0])}. ` + llenarPlantilla(datos.ajustes.mensaje_cliente ||
     `Te escribimos de ${NEGOCIO.nombre}: tu {servicio} ({linea}) {cuando}.`, v);
   return `<a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
 }
@@ -187,7 +187,7 @@ document.addEventListener("visibilitychange", () => {
 // ---------------------------------------------------------------- datos
 async function recargar() {
   try {
-    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins] = await Promise.all([
+    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins, establecimientos] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
       todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
       todo(() => sb.from("servicios").select("*").order("nombre")),
@@ -196,11 +196,12 @@ async function recargar() {
       todo(() => sb.from("tipos_negocio").select("*").order("nombre")),
       todo(() => sb.from("sugerencias").select("*").order("id")),
       todo(() => sb.from("administradores").select("*").order("email")),
+      todo(() => sb.from("establecimientos").select("*").order("nombre")),
     ]);
     const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
     Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
-      tiposNegocio, sugerencias, admins });
+      tiposNegocio, sugerencias, admins, establecimientos });
   } catch (err) {
     console.error(err);
     const { data: { session } } = await sb.auth.getSession();
@@ -249,7 +250,7 @@ function pintarResumen() {
         <td><span class="chip ${v.semaforo}">${SEMAFORO[v.semaforo]}</span></td>
         <td>${fecha(v.fecha_vencimiento)}</td>
         <td>${v.dias_restantes}</td>
-        <td>${esc(v.cliente)}</td>
+        <td>${esc(v.cliente)}${v.establecimiento ? `<br><small class="sutil">${esc(v.establecimiento)}</small>` : ""}</td>
         <td>${esc(v.servicio)}<br><small class="sutil">${esc(v.linea)}${v.referencia ? " · " + esc(v.referencia) : ""}</small></td>
         <td>${esc(v.telefono)}</td>
         <td><div class="acciones-fila">
@@ -281,7 +282,7 @@ function pintarClientes() {
     normaliza([c.nombre, c.documento, c.telefono, c.email].join(" ")).includes(q));
   const nTram = (id) => datos.tramites.filter((t) => t.cliente_id === id).length;
   $("#tabla-clientes").innerHTML = `
-    <thead><tr><th>Cliente</th><th>Negocio</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Trámites</th><th></th></tr></thead>
+    <thead><tr><th>Cliente</th><th>Negocio</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Establec.</th><th>Trámites</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((c) => `
       <tr class="${c.activo ? "" : "inactivo"}">
         <td>${esc(c.nombre)}</td>
@@ -290,12 +291,13 @@ function pintarClientes() {
         <td>${esc(c.telefono)}</td>
         <td>${esc(c.email)}</td>
         <td>${esc([c.direccion, c.ciudad].filter(Boolean).join(", "))}</td>
+        <td>${datos.establecimientos.filter((e) => e.cliente_id === c.id).length}</td>
         <td>${nTram(c.id)}</td>
         <td><div class="acciones-fila">
           <button class="btn mini" data-editar-cliente="${c.id}">Editar</button>
           <button class="btn mini" data-tramite-para="${c.id}">+ Trámite</button>
         </div></td>
-      </tr>`).join("") : `<tr><td colspan="8" class="vacio">Aún no hay clientes.</td></tr>`}
+      </tr>`).join("") : `<tr><td colspan="9" class="vacio">Aún no hay clientes.</td></tr>`}
     </tbody>`;
 }
 $("#buscar-cliente").addEventListener("input", pintarClientes);
@@ -319,9 +321,63 @@ const CIUDADES = {
     "Villavicencio", "Yopal"],
 };
 const opciones = (lista, actual, vacio = "—") =>
-  lista.map((v) => `<option value="${esc(v)}" ${v === (actual ?? "") ? "selected" : ""}>${v ? esc(v) : vacio}</option>`).join("");
+  lista.map((v) => `<option value="${esc(v)}" ${normaliza(v) === normaliza(actual ?? "") ? "selected" : ""}>${v ? esc(v) : vacio}</option>`).join("");
 
-// Arma el texto estándar: "Calle 16 Sur # 18-33, Local 204"
+// Dígito de verificación del NIT (algoritmo de la DIAN).
+function digitoVerificacion(nit) {
+  const pesos = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
+  const d = soloDigitos(nit).split("").reverse();
+  const suma = d.reduce((acc, n, i) => acc + Number(n) * pesos[i], 0) % 11;
+  return suma > 1 ? 11 - suma : suma;
+}
+const numeroDocumento = (doc) => String(doc ?? "").split("-")[0].toUpperCase();
+function celularNormalizado(t) {
+  let n = soloDigitos(t);
+  if (n.length === 12 && n.startsWith("57")) n = n.slice(2);
+  return n;
+}
+
+// Campos de dirección con listas (se usan en clientes y establecimientos).
+function htmlDireccion(p = {}, ciudad, anterior) {
+  const ciudadActual = !ciudad || normaliza(ciudad) === "bogota" ? "Bogotá D.C." : ciudad;
+  return `<fieldset class="ancho direccion">
+    <legend>Dirección</legend>
+    ${anterior ? `<p class="sutil">Dirección anterior: ${esc(anterior)}. Vuelva a ingresarla con las listas.</p>` : ""}
+    <div class="dir-fila">
+      <label>Tipo de vía<select name="tipo_via">${opciones(["", ...TIPOS_VIA], p.tipo_via, "Elegir…")}</select></label>
+      <label>Número<input name="numero" inputmode="numeric" maxlength="3" value="${esc(p.numero)}"></label>
+      <label>Letra<select name="letra">${opciones(LETRAS, p.letra)}</select></label>
+      <label>Bis<select name="bis">${opciones(BIS, p.bis)}</select></label>
+      <label>Sur / Este<select name="cuadrante">${opciones(CUADRANTES, p.cuadrante)}</select></label>
+    </div>
+    <div class="dir-fila">
+      <label># Número<input name="cruce" inputmode="numeric" maxlength="3" value="${esc(p.cruce)}"></label>
+      <label>Letra<select name="letra_cruce">${opciones(LETRAS, p.letra_cruce)}</select></label>
+      <label>Placa<input name="placa" inputmode="numeric" maxlength="3" value="${esc(p.placa)}"></label>
+      <label>Sur / Este<select name="cuadrante_cruce">${opciones(CUADRANTES, p.cuadrante_cruce)}</select></label>
+    </div>
+    <div class="dir-fila">
+      <label>Complemento<select name="complemento">${opciones(COMPLEMENTOS, p.complemento)}</select></label>
+      <label>Número o nombre<input name="complemento_valor" value="${esc(p.complemento_valor)}"></label>
+      <label>Ciudad<select name="ciudad">${Object.entries(CIUDADES).map(([g, l]) =>
+        `<optgroup label="${esc(g)}">${opciones(l, ciudadActual)}</optgroup>`).join("")}</select></label>
+    </div>
+    <p class="sutil">Quedará así: <b id="dir-vista" class="mayus">${esc(armarDireccion(p) ?? "—")}</b></p>
+  </fieldset>`;
+}
+function activarVistaDireccion() {
+  const form = $("#modal-form");
+  const vista = () => ($("#dir-vista").textContent = armarDireccion(partesDireccion(new FormData(form))) ?? "—");
+  form.querySelector(".direccion").addEventListener("input", vista);
+  form.querySelector(".direccion").addEventListener("change", vista);
+}
+function leerDireccion(f) {
+  const partes = partesDireccion(f);
+  const direccion = armarDireccion(partes);
+  if (partes && !direccion) throw new Error("Complete la dirección: tipo de vía, número, # número y placa.");
+  return { direccion: direccion?.toUpperCase() ?? null, direccion_partes: partes, ciudad: (f.get("ciudad") || "").toUpperCase() || null };
+}
+
 function armarDireccion(p) {
   if (!p?.tipo_via || !p.numero || !p.cruce || !p.placa) return null;
   const via = [p.tipo_via, p.numero + (p.letra || ""), p.bis, p.cuadrante].filter(Boolean).join(" ");
@@ -344,43 +400,29 @@ const soloDigitos = (t) => String(t ?? "").replace(/\D/g, "");
 
 function formCliente(c = {}) {
   const docs = [["CC", "CC"], ["NIT", "NIT"], ["CE", "CE"], ["PPT", "PPT"], ["PAS", "Pasaporte"], ["OTRO", "Otro"]];
-  const p = c.direccion_partes ?? {};
-  const ciudadActual = c.ciudad === "Bogotá" || !c.ciudad ? "Bogotá D.C." : c.ciudad;
+  const [numDoc, dvDoc] = String(c.documento ?? "").split("-");
+  const ests = c.id ? datos.establecimientos.filter((e) => e.cliente_id === c.id) : [];
   abrirModal(c.id ? "Editar cliente" : "Nuevo cliente", `
     <div class="rejilla">
-      <label class="ancho">Nombre o razón social *<input name="nombre" required value="${esc(c.nombre)}"></label>
+      <label class="ancho">Nombre o razón social *<input name="nombre" required class="mayus" value="${esc(c.nombre)}"></label>
       <label class="ancho">Tipo de negocio<select name="tipo_negocio_id"><option value="">Sin definir</option>${datos.tiposNegocio
         .filter((t) => t.activo || t.id === c.tipo_negocio_id).map((t) =>
         `<option value="${t.id}" ${t.id === c.tipo_negocio_id ? "selected" : ""}>${esc(t.nombre)}</option>`).join("")}</select></label>
       <label>Tipo de documento<select name="tipo_documento">${docs.map(([k, t]) =>
         `<option value="${k}" ${(c.tipo_documento ?? "CC") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Número de documento (sin puntos)<input name="documento" inputmode="numeric" value="${esc(c.documento)}"></label>
-      <label>Celular / WhatsApp (10 dígitos)<input name="telefono" inputmode="tel" pattern="[0-9 ]{7,13}" value="${esc(c.telefono)}"></label>
+      <div class="doc-fila">
+        <label>Número de documento (sin puntos)<input name="documento" inputmode="numeric" value="${esc(numDoc)}"></label>
+        <label class="dv" ${(c.tipo_documento ?? "CC") === "NIT" ? "" : "hidden"}>DV<input name="dv" inputmode="numeric" maxlength="1" value="${esc(dvDoc)}"></label>
+      </div>
+      <label>Celular / WhatsApp (10 dígitos)<input name="telefono" inputmode="tel" placeholder="3001234567" value="${esc(c.telefono)}"></label>
       <label>Correo<input name="email" type="email" value="${esc(c.email)}"></label>
-      <fieldset class="ancho direccion">
-        <legend>Dirección</legend>
-        ${c.direccion && !c.direccion_partes ? `<p class="sutil">Dirección anterior: ${esc(c.direccion)}. Vuelva a ingresarla con las listas.</p>` : ""}
-        <div class="dir-fila">
-          <label>Tipo de vía<select name="tipo_via">${opciones(["", ...TIPOS_VIA], p.tipo_via, "Elegir…")}</select></label>
-          <label>Número<input name="numero" inputmode="numeric" maxlength="3" value="${esc(p.numero)}"></label>
-          <label>Letra<select name="letra">${opciones(LETRAS, p.letra)}</select></label>
-          <label>Bis<select name="bis">${opciones(BIS, p.bis)}</select></label>
-          <label>Sur / Este<select name="cuadrante">${opciones(CUADRANTES, p.cuadrante)}</select></label>
-        </div>
-        <div class="dir-fila">
-          <label># Número<input name="cruce" inputmode="numeric" maxlength="3" value="${esc(p.cruce)}"></label>
-          <label>Letra<select name="letra_cruce">${opciones(LETRAS, p.letra_cruce)}</select></label>
-          <label>Placa<input name="placa" inputmode="numeric" maxlength="3" value="${esc(p.placa)}"></label>
-          <label>Sur / Este<select name="cuadrante_cruce">${opciones(CUADRANTES, p.cuadrante_cruce)}</select></label>
-        </div>
-        <div class="dir-fila">
-          <label>Complemento<select name="complemento">${opciones(COMPLEMENTOS, p.complemento)}</select></label>
-          <label>Número o nombre<input name="complemento_valor" value="${esc(p.complemento_valor)}"></label>
-          <label>Ciudad<select name="ciudad">${Object.entries(CIUDADES).map(([g, l]) =>
-            `<optgroup label="${esc(g)}">${opciones(l, ciudadActual)}</optgroup>`).join("")}</select></label>
-        </div>
-        <p class="sutil">Quedará así: <b id="dir-vista">${esc(armarDireccion(p) ?? "—")}</b></p>
-      </fieldset>
+      ${htmlDireccion(c.direccion_partes ?? {}, c.ciudad, c.direccion && !c.direccion_partes ? c.direccion : null)}
+      ${c.id ? `<div class="ancho establecimientos">
+        <b>Establecimientos (${ests.length})</b>
+        ${ests.length ? `<ul>${ests.map((e) => `<li>${esc(e.nombre)}${e.direccion ? " — " + esc(e.direccion) : ""}${e.activo ? "" : " (inactivo)"}
+          <button type="button" class="btn mini" data-editar-est="${e.id}">Editar</button></li>`).join("")}</ul>` : `<p class="sutil">Sin establecimientos registrados.</p>`}
+        <button type="button" class="btn mini" data-nuevo-est="${c.id}">+ Establecimiento</button>
+      </div>` : `<p class="ancho sutil">Después de guardar el cliente podrá agregarle sus establecimientos.</p>`}
       <label class="ancho">Notas<textarea name="notas">${esc(c.notas)}</textarea></label>
       <label class="check ancho"><input type="checkbox" name="recibir_avisos" ${c.recibir_avisos === false ? "" : "checked"}> Acepta recibir avisos de vencimiento por correo</label>
       <label class="check ancho"><input type="checkbox" name="activo" ${c.activo === false ? "" : "checked"}> Cliente activo</label>
@@ -388,45 +430,72 @@ function formCliente(c = {}) {
         `<li><b>${esc(servicio(s.servicio_id)?.nombre)}</b>${s.argumento ? " — " + esc(s.argumento) : ""}</li>`).join("")}</ul></div>` : "")(sugerenciasPara(c)) : ""}
     </div>`,
   async (f) => {
-    const partes = partesDireccion(f);
-    const direccion = armarDireccion(partes);
-    if (partes && !direccion) throw new Error("Complete la dirección: tipo de vía, número, # número y placa.");
+    const tipo = f.get("tipo_documento");
+    let documento = null;
+    const crudo = (f.get("documento") ?? "").toString().trim();
+    if (crudo) {
+      if (tipo === "PAS" || tipo === "OTRO") documento = crudo.toUpperCase().replace(/[\s.,-]/g, "");
+      else {
+        const num = soloDigitos(crudo.split("-")[0]);
+        if (!num) throw new Error("El número de documento solo debe tener dígitos.");
+        documento = num;
+        if (tipo === "NIT") {
+          const dv = soloDigitos(f.get("dv"));
+          if (dv === "") throw new Error("Escriba el dígito de verificación (DV) del NIT.");
+          if (Number(dv) !== digitoVerificacion(num))
+            throw new Error(`El dígito de verificación no corresponde al NIT ${num} (debería ser ${digitoVerificacion(num)}).`);
+          documento = `${num}-${dv}`;
+        }
+      }
+    }
+    const telefono = celularNormalizado(f.get("telefono"));
+    if (telefono && telefono.length !== 10) throw new Error("El celular debe tener 10 dígitos, por ejemplo 3001234567.");
     const fila = {
-      nombre: (texto(f, "nombre") ?? "").replace(/\s+/g, " "), tipo_documento: f.get("tipo_documento"),
-      documento: f.get("tipo_documento") === "PAS" || f.get("tipo_documento") === "OTRO"
-        ? (texto(f, "documento") ?? "").toUpperCase().replace(/[\s.]/g, "") || null
-        : soloDigitos(f.get("documento")) || null,
-      telefono: soloDigitos(f.get("telefono")) || null, email: texto(f, "email")?.toLowerCase() ?? null,
-      direccion, direccion_partes: partes, ciudad: f.get("ciudad") || null,
+      nombre: (texto(f, "nombre") ?? "").replace(/\s+/g, " ").toUpperCase(), tipo_documento: tipo, documento,
+      telefono: telefono || null, email: texto(f, "email")?.toLowerCase() ?? null,
+      ...leerDireccion(f),
       notas: texto(f, "notas"), activo: f.get("activo") === "on",
       recibir_avisos: f.get("recibir_avisos") === "on",
       tipo_negocio_id: f.get("tipo_negocio_id") ? Number(f.get("tipo_negocio_id")) : null,
     };
-    // Evitar duplicados
-    const otros = datos.clientes.filter((x) => x.id !== c.id);
-    const mismoDoc = fila.documento && otros.find((x) => x.tipo_documento === fila.tipo_documento &&
-      (soloDigitos(x.documento) || String(x.documento ?? "").toUpperCase()) === fila.documento);
-    if (mismoDoc) throw new Error(`Ya existe un cliente con ese documento: ${mismoDoc.nombre}.`);
-    const avisos = [];
-    const choca = (campo, etiqueta, igual) => {
-      const x = fila[campo] && otros.find((o) => igual(o));
-      if (x) avisos.push(`${etiqueta} es el mismo de ${x.nombre}`);
-    };
-    choca("telefono", "El celular", (o) => soloDigitos(o.telefono) === fila.telefono);
-    choca("email", "El correo", (o) => (o.email ?? "").toLowerCase() === fila.email);
-    choca("direccion", "La dirección", (o) => normaliza(o.direccion) === normaliza(fila.direccion) && o.ciudad === fila.ciudad);
-    choca("nombre", "El nombre", (o) => normaliza(o.nombre) === normaliza(fila.nombre));
-    if (avisos.length && !confirm(avisos.join(".\n") + ".\n\n¿Seguro que es un cliente distinto?")) throw new Error("No se guardó: revise si el cliente ya existe.");
+    // Duplicados: un mismo número de cédula/NIT no se puede repetir (sin importar el tipo).
+    if (documento) {
+      const igual = datos.clientes.find((x) => x.id !== c.id && numeroDocumento(x.documento) === numeroDocumento(documento));
+      if (igual) {
+        const n = datos.establecimientos.filter((e) => e.cliente_id === igual.id).length;
+        throw new Error(`Ese documento ya es de ${igual.nombre} (${n} establecimiento${n === 1 ? "" : "s"}). Si es otro local, agréguelo como establecimiento de ese cliente.`);
+      }
+    }
     const { error } = c.id
       ? await sb.from("clientes").update(fila).eq("id", c.id)
       : await sb.from("clientes").insert(fila);
     if (error) throw error;
     aviso("Cliente guardado");
   });
+  activarVistaDireccion();
   const form = $("#modal-form");
-  const vista = () => ($("#dir-vista").textContent = armarDireccion(partesDireccion(new FormData(form))) ?? "—");
-  form.querySelector(".direccion").addEventListener("input", vista);
-  form.querySelector(".direccion").addEventListener("change", vista);
+  form.tipo_documento.addEventListener("change", () => (form.querySelector(".dv").hidden = form.tipo_documento.value !== "NIT"));
+}
+
+function formEstablecimiento(e) {
+  const cli = datos.clientes.find((c) => c.id === e.cliente_id);
+  abrirModal(e.id ? "Editar establecimiento" : "Nuevo establecimiento", `
+    <div class="rejilla">
+      <p class="ancho sutil">Cliente: <b>${esc(cli?.nombre)}</b></p>
+      <label class="ancho">Nombre del establecimiento *<input name="nombre" required class="mayus" placeholder="Ej.: SEDE CENTRO" value="${esc(e.nombre)}"></label>
+      ${htmlDireccion(e.direccion_partes ?? {}, e.ciudad, e.direccion && !e.direccion_partes ? e.direccion : null)}
+      <label class="check ancho"><input type="checkbox" name="activo" ${e.activo === false ? "" : "checked"}> Establecimiento activo</label>
+    </div>`,
+  async (f) => {
+    const fila = { cliente_id: e.cliente_id, nombre: (texto(f, "nombre") ?? "").replace(/\s+/g, " ").toUpperCase(),
+      ...leerDireccion(f), activo: f.get("activo") === "on" };
+    const { error } = e.id
+      ? await sb.from("establecimientos").update(fila).eq("id", e.id)
+      : await sb.from("establecimientos").insert(fila);
+    if (error) throw error;
+    aviso("Establecimiento guardado");
+  });
+  activarVistaDireccion();
 }
 
 // ---------------------------------------------------------------- trámites
@@ -475,6 +544,7 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
   abrirModal(renuevaA ? "Renovar trámite" : t.id ? "Trámite" : "Nuevo trámite", `
     <div class="rejilla">
       <label class="ancho">Cliente *<select name="cliente_id" required>${opCli}</select></label>
+      <label class="ancho">Establecimiento<select name="establecimiento_id"></select></label>
       <label class="ancho">Línea y servicio *<select name="servicio_id" required>${opcionesServicio(t.servicio_id)}</select></label>
       <label>Estado<select name="estado">${opEst}</select></label>
       <label>Referencia<input name="referencia" placeholder="Placa, radicado, matrícula…" value="${esc(t.referencia)}"></label>
@@ -486,6 +556,7 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
   async (f) => {
     const fila = {
       cliente_id: Number(f.get("cliente_id")), servicio_id: Number(f.get("servicio_id")),
+      establecimiento_id: f.get("establecimiento_id") ? Number(f.get("establecimiento_id")) : null,
       estado: f.get("estado"), referencia: texto(f, "referencia"),
       fecha_expedicion: f.get("fecha_expedicion") || null,
       fecha_vencimiento: f.get("fecha_vencimiento") || null,
@@ -504,6 +575,15 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
     }
     aviso("Trámite guardado");
   });
+  const form = $("#modal-form");
+  const pintarEst = () => {
+    const cid = Number(form.cliente_id.value);
+    form.establecimiento_id.innerHTML = `<option value="">— General del cliente —</option>` + datos.establecimientos
+      .filter((e) => e.cliente_id === cid && (e.activo || e.id === t.establecimiento_id)).map((e) =>
+      `<option value="${e.id}" ${e.id === t.establecimiento_id ? "selected" : ""}>${esc(e.nombre)}${e.direccion ? " · " + esc(e.direccion) : ""}</option>`).join("");
+  };
+  form.cliente_id.addEventListener("change", pintarEst);
+  pintarEst();
 }
 
 // ---------------------------------------------------------------- catálogo
@@ -724,6 +804,8 @@ document.addEventListener("click", (e) => {
   const id = (k) => Number(b.dataset[k]);
   const d = b.dataset;
   if (d.quitarAdmin) quitarAdmin(d.quitarAdmin);
+  if (d.nuevoEst) formEstablecimiento({ cliente_id: id("nuevoEst") });
+  if (d.editarEst) formEstablecimiento(datos.establecimientos.find((x) => x.id === id("editarEst")));
   if (d.ver) formTramite(datos.tramites.find((t) => t.id === id("ver")));
   if (d.editarCliente) formCliente(datos.clientes.find((c) => c.id === id("editarCliente")));
   if (d.tramitePara) formTramite({ cliente_id: id("tramitePara") });

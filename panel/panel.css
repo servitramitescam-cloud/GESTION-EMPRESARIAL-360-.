@@ -125,3 +125,8 @@ tr.inactivo td { opacity: .55; }
 fieldset.direccion { border: 1px solid #e3e8ef; border-radius: 10px; padding: 10px 14px 4px; margin: 0; }
 fieldset.direccion legend { font-weight: 600; padding: 0 6px; }
 .dir-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.doc-fila { display: grid; grid-template-columns: 1fr 70px; gap: 10px; }
+.mayus { text-transform: uppercase; }
+.establecimientos { border: 1px solid #e3e8ef; border-radius: 10px; padding: 10px 14px; }
+.establecimientos ul { margin: 6px 0 8px; padding-left: 18px; }
+.establecimientos li { margin-bottom: 4px; }

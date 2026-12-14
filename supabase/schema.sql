@@ -242,6 +242,53 @@ create trigger tramites_reinicia_alertas after update on public.tramites
 -- 7. Vista de vencimientos con semáforo (hora de Bogotá)
 --    Cuenta los trámites no cancelados que no hayan sido renovados.
 -- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------------
+-- Establecimientos: un cliente (misma cédula/NIT) puede tener varios locales,
+-- cada uno con su dirección. Los trámites se pueden asociar a uno de ellos.
+-- ---------------------------------------------------------------------
+create table if not exists public.establecimientos (
+  id                bigint generated always as identity primary key,
+  cliente_id        bigint not null references public.clientes(id) on delete cascade,
+  nombre            text not null,
+  direccion         text,
+  direccion_partes  jsonb,
+  ciudad            text default 'BOGOTÁ D.C.',
+  activo            boolean not null default true,
+  creado_en         timestamptz not null default now(),
+  actualizado_en    timestamptz not null default now()
+);
+create index if not exists establecimientos_cliente on public.establecimientos (cliente_id);
+alter table public.tramites add column if not exists establecimiento_id bigint
+  references public.establecimientos(id) on delete set null;
+
+-- Formato único: textos en MAYÚSCULAS, celular de 10 dígitos, documento sin puntos.
+create or replace function public.normalizar_cliente()
+returns trigger language plpgsql as $$
+begin
+  new.nombre    := upper(btrim(regexp_replace(new.nombre, '\s+', ' ', 'g')));
+  new.direccion := nullif(upper(btrim(regexp_replace(coalesce(new.direccion, ''), '\s+', ' ', 'g'))), '');
+  new.ciudad    := nullif(upper(btrim(coalesce(new.ciudad, ''))), '');
+  if tg_table_name = 'clientes' then
+    new.email     := nullif(lower(btrim(coalesce(new.email, ''))), '');
+    new.telefono  := nullif(right(regexp_replace(coalesce(new.telefono, ''), '\D', '', 'g'), 10), '');
+    new.documento := nullif(upper(regexp_replace(coalesce(new.documento, ''), '[\s.,]', '', 'g')), '');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists clientes_normalizar on public.clientes;
+create trigger clientes_normalizar before insert or update on public.clientes
+  for each row execute function public.normalizar_cliente();
+drop trigger if exists establecimientos_normalizar on public.establecimientos;
+create trigger establecimientos_normalizar before insert or update on public.establecimientos
+  for each row execute function public.normalizar_cliente();
+
+-- Sin duplicados por número de cédula/NIT (sin el dígito de verificación),
+-- sin importar el tipo de documento.
+drop index if exists public.clientes_documento_unico;
+create unique index if not exists clientes_documento_numero_unico
+  on public.clientes ((split_part(documento, '-', 1))) where documento is not null;
+
 drop view if exists public.v_vencimientos;
 create view public.v_vencimientos
 with (security_invoker = true) as
@@ -258,6 +305,8 @@ select
   s.nombre             as servicio,
   s.dias_aviso,
   t.referencia,
+  t.establecimiento_id,
+  e.nombre             as establecimiento,
   t.fecha_expedicion,
   t.fecha_vencimiento,
   (t.fecha_vencimiento - hoy.d) as dias_restantes,
@@ -272,6 +321,7 @@ join public.clientes  c on c.id = t.cliente_id
 left join public.tipos_negocio tn on tn.id = c.tipo_negocio_id
 join public.servicios s on s.id = t.servicio_id
 join public.lineas    l on l.id = s.linea_id
+left join public.establecimientos e on e.id = t.establecimiento_id
 where t.fecha_vencimiento is not null
   and t.renovado_por is null
   and t.estado <> 'cancelado'
@@ -311,6 +361,7 @@ alter table public.alertas_enviadas enable row level security;
 alter table public.ajustes          enable row level security;
 alter table public.tipos_negocio    enable row level security;
 alter table public.sugerencias      enable row level security;
+alter table public.establecimientos enable row level security;
 
 drop policy if exists tipos_negocio_admin on public.tipos_negocio;
 create policy tipos_negocio_admin on public.tipos_negocio
@@ -338,6 +389,10 @@ drop policy if exists servicios_admin on public.servicios;
 create policy servicios_admin on public.servicios
   for all to authenticated using (public.es_admin()) with check (public.es_admin());
 
+drop policy if exists establecimientos_admin on public.establecimientos;
+create policy establecimientos_admin on public.establecimientos
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
 drop policy if exists clientes_admin on public.clientes;
 create policy clientes_admin on public.clientes
   for all to authenticated using (public.es_admin()) with check (public.es_admin());
@@ -361,7 +416,7 @@ create policy alertas_admin on public.alertas_enviadas
 grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on
   public.lineas, public.servicios, public.clientes, public.tramites, public.ajustes,
-  public.tipos_negocio, public.sugerencias
+  public.tipos_negocio, public.sugerencias, public.establecimientos
   to authenticated;
 grant select on public.administradores, public.alertas_enviadas, public.v_vencimientos,
   public.v_sugerencias to authenticated;
@@ -450,3 +505,6 @@ where id = 1;
 -- Seguridad del panel: minutos sin uso antes de cerrar la sesión.
 alter table public.ajustes add column if not exists minutos_inactividad integer not null default 15
   check (minutos_inactividad between 1 and 480);
+
+-- 2026-12-14: normalizar los clientes que ya existían (el disparador hace el trabajo).
+update public.clientes set nombre = nombre;
