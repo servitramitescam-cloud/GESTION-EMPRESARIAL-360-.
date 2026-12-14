@@ -22,9 +22,8 @@ jobs:
       - name: Enviar resumen de vencimientos
         run: node scripts/alertas-vencimientos.mjs
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERTA_EMAIL_PARA: ${{ secrets.ALERTA_EMAIL_PARA }}
-          ALERTA_EMAIL_DE: ${{ secrets.ALERTA_EMAIL_DE }}
+          ALERTA_EMAIL_DE: ${{ vars.ALERTA_EMAIL_DE }}
           PANEL_URL: ${{ vars.PANEL_URL }}

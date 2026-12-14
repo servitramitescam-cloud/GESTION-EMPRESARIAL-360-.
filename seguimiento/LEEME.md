@@ -49,46 +49,51 @@ Se manda un correo cuando un documento entra en *por vencer* (15 días antes, o 
 el servicio) y otro si llega a vencerse. El correo trae la lista completa de pendientes.
 Cada aviso se envía una sola vez; si se cambia la fecha de vencimiento, vuelve a avisar.
 
-## Puesta en marcha (unos 20 minutos)
+## Puesta en marcha
 
-### 1. Crear el proyecto en Supabase
-1. Cree una cuenta en <https://supabase.com> y un proyecto nuevo (región: São Paulo o la más cercana).
-2. Abra **SQL Editor**, pegue todo el contenido de `supabase/schema.sql` y pulse **Run**.
-3. Registre los administradores:
-   ```sql
-   insert into public.administradores (email, nombre) values ('correo@ejemplo.com', 'Nombre');
-   ```
-4. En **Authentication → Users → Add user** cree el usuario con ese mismo correo y una contraseña.
-5. En **Authentication → Sign In / Providers** desactive **Allow new users to sign up**.
+Ya hecho (14/12/2026):
+- Proyecto de Supabase `crm-clientes` (organización "Gestion Empresarial 360", plan gratis),
+  URL `https://tkakdtztdqtxxqksuhdy.supabase.co`, con `supabase/schema.sql` cargado.
+- Administrador registrado en la tabla `administradores`; registro público desactivado;
+  Site URL = `https://www.servitramitescamaradecomercio.com/panel/`.
+- `panel/config.js` ya tiene la URL y la clave pública (publishable).
+- Dominio agregado en Resend (falta verificarlo con los registros DNS).
 
-### 2. Conectar el panel
-1. En Supabase, **Project Settings → API** (o el botón **Connect**), copie la **Project URL**
-   y la **anon / publishable key**.
-2. Péguelas en `panel/config.js`. Esa clave es pública por diseño; la protección la dan las
-   reglas RLS. **Nunca** ponga allí la clave `service_role` / `secret`.
-3. Publique los cambios y entre a `/panel/`.
+Pendiente:
 
-### 3. Activar el aviso por correo
-1. Cree una cuenta en <https://resend.com> (plan gratuito) y una API key. Para enviar a
-   cualquier correo hay que verificar el dominio en Resend; mientras tanto solo permite
-   enviar al correo con el que se registró.
-2. En GitHub: **Settings → Secrets and variables → Actions**, cree estos *secrets*:
-   - `SUPABASE_URL`: la Project URL.
-   - `SUPABASE_SERVICE_ROLE_KEY`: la clave **secret / service_role** de Supabase.
-   - `RESEND_API_KEY`: la clave de Resend.
-   - `ALERTA_EMAIL_PARA`: correo(s) de los administradores, separados por coma.
-   - `ALERTA_EMAIL_DE`: remitente, por ejemplo `Alertas <alertas@servitramitescamaradecomercio.com>`.
-3. En la pestaña **Variables** cree `ALERTAS_ACTIVAS` = `si` y
-   `PANEL_URL` = `https://www.servitramitescamaradecomercio.com/panel/`.
-4. Pruebe en **Actions → Alertas de vencimientos → Run workflow**.
+1. **DNS en Porkbun** (Domain Management → DNS) para que los correos salgan del dominio:
 
-Para probar sin enviar nada: `DRY_RUN=1 node scripts/alertas-vencimientos.mjs` (con
-`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` definidas).
+   | Tipo | Host | Valor |
+   |---|---|---|
+   | TXT | `resend._domainkey` | el valor DKIM que muestra Resend (empieza por `p=MIGf…`) |
+   | CNAME | `rsend` | `rsend-sae1.forge.rmta.net` |
+   | CNAME | `send` | `send.forge.rmta.net` |
+   | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+
+   Luego en Resend → Domains → *Verify*.
+2. **GitHub → Settings → Secrets and variables → Actions**
+   - *Secrets*: `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API Keys → **Secret key**)
+     y `RESEND_API_KEY` (Resend → API Keys → Create, permiso *Sending access*).
+   - *Variables*: `SUPABASE_URL` = `https://tkakdtztdqtxxqksuhdy.supabase.co`,
+     `ALERTA_EMAIL_DE` = `Gestión Empresarial-360 <avisos@servitramitescamaradecomercio.com>`,
+     `PANEL_URL` = `https://www.servitramitescamaradecomercio.com/panel/` y, al final,
+     `ALERTAS_ACTIVAS` = `si`.
+3. **Unir el PR** para publicar `/panel/`.
+4. **Invitar al administrador**: Supabase → Authentication → Users → *Invite user* con el
+   correo registrado en `administradores`. El enlace del correo abre el panel para crear la
+   contraseña. Para agregar otro administrador: insertar su correo en `administradores` e invitarlo.
+5. Probar en **Actions → Alertas de vencimientos → Run workflow**.
+
+Para ver los correos sin enviarlos: `DRY_RUN=1 DRY_RUN_DIR=previas node scripts/alertas-vencimientos.mjs`
+(con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` definidas) guarda cada correo como HTML.
 
 ## Supuestos
 
-- El correo de aviso llega a los **administradores**, no al cliente. Al cliente se le escribe
-  desde el botón de WhatsApp del panel. Enviarle el correo al cliente sería un cambio pequeño.
+- A quién llegan los avisos (administradores y/o clientes), los textos del correo al cliente y
+  los datos del negocio se cambian en la pestaña **Ajustes**. El correo al cliente viene apagado
+  hasta que se active ahí.
+- Qué ofrecer a cada tipo de negocio se cambia en la pestaña **Ventas**. El catálogo y las
+  sugerencias iniciales salen de los servicios de la web y son un punto de partida.
 - Todos los administradores ven todos los clientes.
 - **Plan gratuito de Supabase**: pausa los proyectos que pasan una semana sin uso. La
   revisión diaria de los avisos lo mantiene activo.
