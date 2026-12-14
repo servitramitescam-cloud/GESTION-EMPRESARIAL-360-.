@@ -117,3 +117,6 @@ tr.inactivo td { opacity: .55; }
 #form-ajustes h2 { color: var(--primario); font-size: 1.1rem; margin: 18px 0 6px; }
 #form-ajustes h2:first-child { margin-top: 0; }
 #form-ajustes { max-width: 760px; }
+.oferta { background: #eefaf5; border-radius: 10px; padding: 10px 14px; }
+.oferta b:first-child { color: #00795a; }
+.oferta ul { margin: 6px 0 0; padding-left: 18px; }

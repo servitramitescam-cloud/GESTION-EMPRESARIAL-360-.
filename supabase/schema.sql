@@ -55,6 +55,27 @@ create table if not exists public.servicios (
 );
 
 -- ---------------------------------------------------------------------
+-- 2b. Tipos de negocio del cliente y qué más se le puede ofrecer
+--     Ej.: a un restaurante se le sugiere el concepto sanitario.
+--     Una sugerencia sin tipo de negocio aplica a todos los clientes.
+-- ---------------------------------------------------------------------
+create table if not exists public.tipos_negocio (
+  id      bigint generated always as identity primary key,
+  nombre  text not null unique,
+  activo  boolean not null default true
+);
+
+create table if not exists public.sugerencias (
+  id               bigint generated always as identity primary key,
+  tipo_negocio_id  bigint references public.tipos_negocio(id) on delete cascade,  -- null = cualquier negocio
+  servicio_id      bigint not null references public.servicios(id) on delete cascade,
+  argumento        text,     -- por qué le sirve (se muestra en el correo al administrador)
+  activo           boolean not null default true
+);
+create unique index if not exists sugerencias_unica
+  on public.sugerencias (coalesce(tipo_negocio_id, 0), servicio_id);
+
+-- ---------------------------------------------------------------------
 -- 3. Clientes: solo los datos necesarios para ubicarlos
 -- ---------------------------------------------------------------------
 create table if not exists public.clientes (
@@ -74,6 +95,9 @@ create table if not exists public.clientes (
   actualizado_en  timestamptz not null default now()
 );
 alter table public.clientes add column if not exists recibir_avisos boolean not null default true;
+
+alter table public.clientes add column if not exists
+  tipo_negocio_id bigint references public.tipos_negocio(id) on delete set null;
 
 create unique index if not exists clientes_documento_unico
   on public.clientes (tipo_documento, documento)
@@ -128,6 +152,28 @@ create table if not exists public.ajustes (
   actualizado_en         timestamptz not null default now()
 );
 insert into public.ajustes (id) values (1) on conflict (id) do nothing;
+
+alter table public.ajustes add column if not exists nombre_negocio    text not null default 'Gestión Empresarial-360';
+alter table public.ajustes add column if not exists whatsapp_negocio  text default '3238593254';
+alter table public.ajustes add column if not exists direccion_negocio text default 'Calle 16 Sur # 18-33, Local 204, Bogotá';
+alter table public.ajustes add column if not exists sitio_web         text default 'https://www.servitramitescamaradecomercio.com';
+
+-- Textos cálidos por defecto para el correo al cliente (solo si siguen los textos iniciales).
+alter table public.ajustes alter column asunto_cliente set default '{cliente}, te ayudamos a tener tu {servicio} al día';
+alter table public.ajustes alter column mensaje_cliente set default
+  'Sabemos que tu negocio es parte de tu familia, y en Gestión Empresarial-360 queremos que siga funcionando tranquilo, sin sustos ni multas.
+
+Por eso te escribimos con tiempo: tu {servicio} {cuando}.
+
+No tienes que hacer filas ni llenar formularios. Escríbenos y nosotros nos encargamos de todo, de principio a fin.';
+update public.ajustes set
+  asunto_cliente  = '{cliente}, te ayudamos a tener tu {servicio} al día',
+  mensaje_cliente = 'Sabemos que tu negocio es parte de tu familia, y en Gestión Empresarial-360 queremos que siga funcionando tranquilo, sin sustos ni multas.
+
+Por eso te escribimos con tiempo: tu {servicio} {cuando}.
+
+No tienes que hacer filas ni llenar formularios. Escríbenos y nosotros nos encargamos de todo, de principio a fin.'
+where id = 1 and asunto_cliente = 'Recordatorio: {servicio} {cuando}';
 
 -- ---------------------------------------------------------------------
 -- 6. Automatismos
@@ -200,6 +246,7 @@ select
   c.telefono,
   c.email,
   c.recibir_avisos,
+  tn.nombre            as tipo_negocio,
   l.nombre             as linea,
   s.nombre             as servicio,
   s.dias_aviso,
@@ -215,12 +262,35 @@ select
 from public.tramites t
 cross join hoy
 join public.clientes  c on c.id = t.cliente_id
+left join public.tipos_negocio tn on tn.id = c.tipo_negocio_id
 join public.servicios s on s.id = t.servicio_id
 join public.lineas    l on l.id = s.linea_id
 where t.fecha_vencimiento is not null
   and t.renovado_por is null
   and t.estado <> 'cancelado'
   and c.activo;
+
+-- Qué más se le puede ofrecer a cada cliente: sugerencias para su tipo de
+-- negocio (o para cualquier negocio) de servicios que todavía no tiene.
+create or replace view public.v_sugerencias
+with (security_invoker = true) as
+select distinct on (c.id, s.id)
+  c.id          as cliente_id,
+  s.id          as servicio_id,
+  l.nombre      as linea,
+  s.nombre      as servicio,
+  sg.argumento,
+  (sg.tipo_negocio_id is not null) as por_su_negocio
+from public.clientes c
+join public.sugerencias sg
+  on sg.activo and (sg.tipo_negocio_id is null or sg.tipo_negocio_id = c.tipo_negocio_id)
+join public.servicios s on s.id = sg.servicio_id and s.activo
+join public.lineas    l on l.id = s.linea_id
+where not exists (
+  select 1 from public.tramites t
+  where t.cliente_id = c.id and t.servicio_id = s.id and t.estado <> 'cancelado'
+)
+order by c.id, s.id, (sg.tipo_negocio_id is not null) desc;
 
 -- ---------------------------------------------------------------------
 -- 8. Seguridad (Row Level Security): solo administradores
@@ -232,6 +302,16 @@ alter table public.clientes         enable row level security;
 alter table public.tramites         enable row level security;
 alter table public.alertas_enviadas enable row level security;
 alter table public.ajustes          enable row level security;
+alter table public.tipos_negocio    enable row level security;
+alter table public.sugerencias      enable row level security;
+
+drop policy if exists tipos_negocio_admin on public.tipos_negocio;
+create policy tipos_negocio_admin on public.tipos_negocio
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+drop policy if exists sugerencias_admin on public.sugerencias;
+create policy sugerencias_admin on public.sugerencias
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
 
 drop policy if exists admins_lectura on public.administradores;
 create policy admins_lectura on public.administradores
@@ -267,9 +347,11 @@ create policy alertas_admin on public.alertas_enviadas
 -- ---------------------------------------------------------------------
 grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on
-  public.lineas, public.servicios, public.clientes, public.tramites, public.ajustes
+  public.lineas, public.servicios, public.clientes, public.tramites, public.ajustes,
+  public.tipos_negocio, public.sugerencias
   to authenticated;
-grant select on public.administradores, public.alertas_enviadas, public.v_vencimientos to authenticated;
+grant select on public.administradores, public.alertas_enviadas, public.v_vencimientos,
+  public.v_sugerencias to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.es_admin() to authenticated;
 grant all on all tables in schema public to service_role;
@@ -277,19 +359,67 @@ grant usage, select on all sequences in schema public to service_role;
 revoke all on all tables in schema public from anon;
 
 -- ---------------------------------------------------------------------
--- 9. Catálogo de ejemplo (se reemplaza con el listado real de servicios;
---    también se puede editar desde la pestaña "Catálogo" del panel)
+-- 9. Catálogo inicial, tomado de los servicios de la página web.
+--    Todo se puede cambiar o desactivar desde el panel (Catálogo y Ventas).
+--    Solo agrega lo que falte: no borra ni cambia lo que ya exista.
 -- ---------------------------------------------------------------------
 insert into public.lineas (nombre, orden) values
-  ('Cámara de Comercio', 1),
-  ('RUNT', 2)
+  ('Cámara de Comercio', 1), ('DIAN', 2), ('Sanidad', 3), ('Uso de suelos', 4),
+  ('Bomberos', 5), ('SAYCO y ACINPRO', 6), ('Planes de emergencia', 7), ('RUNT', 8)
 on conflict (nombre) do nothing;
 
 insert into public.servicios (linea_id, nombre, vigencia_meses, dias_aviso)
 select l.id, v.nombre, v.meses, 15
 from (values
-  ('Cámara de Comercio', 'Renovación de matrícula mercantil', 12),
-  ('RUNT',               'Trámite de matrícula',             null)
+  ('Cámara de Comercio',   'Renovación de matrícula mercantil',     12),
+  ('Cámara de Comercio',   'Matrícula mercantil (registro nuevo)',  null),
+  ('DIAN',                 'Inscripción o actualización del RUT',  null),
+  ('Sanidad',              'Concepto sanitario',                    12),
+  ('Uso de suelos',        'Concepto de uso de suelos',             null),
+  ('Bomberos',             'Certificado de bomberos',               12),
+  ('SAYCO y ACINPRO',      'Licencia para uso de música',           12),
+  ('Planes de emergencia', 'Plan de emergencias y contingencias',  12),
+  ('RUNT',                 'Trámite de matrícula',                  null),
+  ('RUNT',                 'Traspaso de vehículo',                  null)
 ) as v(linea, nombre, meses)
 join public.lineas l on l.nombre = v.linea
 on conflict (linea_id, nombre) do nothing;
+
+insert into public.tipos_negocio (nombre) values
+  ('Restaurante o cafetería'), ('Tienda o minimercado'), ('Peluquería, barbería o estética'),
+  ('Bar o discoteca'), ('Taller o mecánica'), ('Oficina o servicios profesionales'),
+  ('Transporte o vehículos'), ('Bodega o fábrica'), ('Otro')
+on conflict (nombre) do nothing;
+
+insert into public.sugerencias (tipo_negocio_id, servicio_id, argumento)
+select tn.id, s.id, v.argumento
+from (values
+  (null, 'Renovación de matrícula mercantil', 'Todo negocio debe renovarla cada año antes del 31 de marzo.'),
+  ('Restaurante o cafetería', 'Concepto sanitario', 'Manipula alimentos: la Secretaría de Salud lo revisa en sus visitas.'),
+  ('Restaurante o cafetería', 'Certificado de bomberos', 'Cocina con gas: es de lo primero que piden en una inspección.'),
+  ('Restaurante o cafetería', 'Licencia para uso de música', 'Si pone música o TV para sus clientes, necesita la licencia.'),
+  ('Tienda o minimercado', 'Concepto sanitario', 'Si vende alimentos o bebidas, se lo exigen.'),
+  ('Tienda o minimercado', 'Certificado de bomberos', 'Obligatorio para abrir al público.'),
+  ('Tienda o minimercado', 'Concepto de uso de suelos', 'Confirma que la actividad está permitida en ese local.'),
+  ('Peluquería, barbería o estética', 'Concepto sanitario', 'Por bioseguridad, Salud lo revisa con frecuencia.'),
+  ('Peluquería, barbería o estética', 'Licencia para uso de música', 'Si tiene música ambiental, la necesita.'),
+  ('Peluquería, barbería o estética', 'Certificado de bomberos', 'Obligatorio para abrir al público.'),
+  ('Bar o discoteca', 'Licencia para uso de música', 'La música es su negocio: sin licencia hay multas.'),
+  ('Bar o discoteca', 'Plan de emergencias y contingencias', 'Recibe mucho público: se lo piden por aforo.'),
+  ('Bar o discoteca', 'Certificado de bomberos', 'Obligatorio para abrir al público.'),
+  ('Bar o discoteca', 'Concepto de uso de suelos', 'Los bares tienen restricciones de ubicación.'),
+  ('Taller o mecánica', 'Certificado de bomberos', 'Maneja combustibles y aceites.'),
+  ('Taller o mecánica', 'Concepto de uso de suelos', 'Los talleres tienen restricciones de ubicación.'),
+  ('Oficina o servicios profesionales', 'Inscripción o actualización del RUT', 'Mantener el RUT al día evita problemas al facturar.'),
+  ('Oficina o servicios profesionales', 'Certificado de bomberos', 'Obligatorio para atender público.'),
+  ('Transporte o vehículos', 'Traspaso de vehículo', 'Si compra o vende vehículos, le hacemos el traspaso.'),
+  ('Transporte o vehículos', 'Trámite de matrícula', 'Para vehículos nuevos de su flota.'),
+  ('Bodega o fábrica', 'Plan de emergencias y contingencias', 'Obligatorio según el número de trabajadores.'),
+  ('Bodega o fábrica', 'Certificado de bomberos', 'Almacena mercancía: es clave en una inspección.')
+) as v(tipo, servicio, argumento)
+left join public.tipos_negocio tn on tn.nombre = v.tipo
+join public.servicios s on s.nombre = v.servicio
+where not exists (
+  select 1 from public.sugerencias x
+  where coalesce(x.tipo_negocio_id, 0) = coalesce(tn.id, 0) and x.servicio_id = s.id
+);

@@ -14,7 +14,10 @@
 //   ALERTA_EMAIL_PARA            (opcional) respaldo si en Ajustes no hay correos ni administradores
 //   ALERTA_EMAIL_DE              remitente, p. ej. "Alertas <alertas@sudominio.com>"
 //   PANEL_URL                    (opcional) enlace al panel para incluir en el correo
-//   DRY_RUN=1                    (opcional) muestra los correos en consola y no envía ni registra
+//   DRY_RUN=1                    (opcional) no envía ni registra; muestra a quién iría cada correo
+//   DRY_RUN_DIR=carpeta          (opcional, con DRY_RUN) guarda cada correo como .html para verlo
+
+import { correoAdmin, correoCliente } from "./plantillas-correo.mjs";
 
 const env = process.env;
 const DRY = env.DRY_RUN === "1";
@@ -37,10 +40,6 @@ async function rest(ruta, opciones = {}) {
   return r.status === 204 ? null : r.json();
 }
 
-const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fecha = (iso) => iso.split("-").reverse().join("/");
-const ETIQUETA = { vencido: "Vencido", por_vencer: "Por vencer" };
-const COLOR = { vencido: "#c0392b", por_vencer: "#b7950b" };
 // Se avisa una vez cuando entra en "por vencer" y otra cuando vence.
 const tipoAlerta = (s) => (s === "por_vencer" ? "aviso" : "vencido");
 
@@ -59,7 +58,14 @@ if (!nuevos.length) {
 
 async function enviar(correo) {
   if (DRY) {
-    console.log(`\n--- Para: ${correo.to.join(", ")} · Asunto: ${correo.subject}\n${correo.html}`);
+    console.log(`\n--- Para: ${correo.to.join(", ")} · Asunto: ${correo.subject}`);
+    if (env.DRY_RUN_DIR) {
+      const { writeFileSync, mkdirSync } = await import("node:fs");
+      mkdirSync(env.DRY_RUN_DIR, { recursive: true });
+      const archivo = `${env.DRY_RUN_DIR}/${correo.to[0].replace(/[^\w.@-]/g, "_")}-${Date.now()}.html`;
+      writeFileSync(archivo, correo.html);
+      console.log(`    (guardado en ${archivo})`);
+    }
     return true;
   }
   const r = await fetch("https://api.resend.com/emails", {
@@ -75,58 +81,37 @@ async function enviar(correo) {
 }
 
 let fallos = 0;
+const lista = (t) => String(t ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
-// 1. Resumen para los administradores
+// 1. Agenda para los administradores: a quién llamar y qué más ofrecerle
 if (ajustes.avisar_admins) {
-  let para = (ajustes.correos_admins ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  let para = lista(ajustes.correos_admins);
   if (!para.length) para = (await rest("administradores?select=email")).map((a) => a.email);
-  if (!para.length && env.ALERTA_EMAIL_PARA) para = env.ALERTA_EMAIL_PARA.split(",").map((s) => s.trim()).filter(Boolean);
+  if (!para.length) para = lista(env.ALERTA_EMAIL_PARA);
+
+  const ids = [...new Set(nuevos.map((v) => v.cliente_id))];
+  const filas = await rest(`v_sugerencias?cliente_id=in.(${ids.join(",")})&order=por_su_negocio.desc,servicio.asc`);
+  const sugerencias = {};
+  for (const s of filas) (sugerencias[s.cliente_id] ??= []).push(s);
 
   const idsNuevos = new Set(nuevos.map((v) => v.tramite_id));
-  const filas = pendientes.map((v) => `
-  <tr>
-    <td style="padding:6px 10px;color:${COLOR[v.semaforo]};font-weight:bold">${ETIQUETA[v.semaforo]}${idsNuevos.has(v.tramite_id) ? " · NUEVO" : ""}</td>
-    <td style="padding:6px 10px">${fecha(v.fecha_vencimiento)} (${v.dias_restantes} d)</td>
-    <td style="padding:6px 10px">${esc(v.cliente)}</td>
-    <td style="padding:6px 10px">${esc(v.linea)} · ${esc(v.servicio)}${v.referencia ? ` (${esc(v.referencia)})` : ""}</td>
-    <td style="padding:6px 10px">${esc(v.telefono)}</td>
-  </tr>`).join("");
-  const cuenta = (s) => pendientes.filter((v) => v.semaforo === s).length;
-  const html = `
-  <div style="font-family:Arial,sans-serif;color:#1f2937">
-    <h2 style="color:#123c69">Resumen de vencimientos</h2>
-    <p>Hay <b>${nuevos.length}</b> aviso(s) nuevo(s). Esta es la lista completa de trámites que requieren atención:</p>
-    <table style="border-collapse:collapse;font-size:14px" border="1" bordercolor="#e5e7eb">
-      <tr style="background:#f5f7fa"><th>Estado</th><th>Vence</th><th>Cliente</th><th>Servicio</th><th>Teléfono</th></tr>
-      ${filas}
-    </table>
-    ${env.PANEL_URL ? `<p><a href="${esc(env.PANEL_URL)}">Abrir el panel</a></p>` : ""}
-  </div>`;
-  if (!para.length) console.error("No hay correos de administradores para el resumen.");
-  else if (await enviar({ to: para, subject: `Vencimientos: ${cuenta("vencido")} vencidos, ${cuenta("por_vencer")} por vencer`, html })) {
-    console.log(`Resumen enviado a ${para.length} administrador(es).`);
-  } else fallos++;
+  const otros = pendientes.filter((v) => !idsNuevos.has(v.tramite_id));
+  const correo = correoAdmin(nuevos, otros, sugerencias, ajustes, env.PANEL_URL);
+
+  if (!para.length) console.error("No hay correos de administradores para la agenda.");
+  else if (await enviar({ to: para, ...correo })) console.log(`Agenda enviada a ${para.length} administrador(es).`);
+  else fallos++;
 }
 
 // 2. Un correo a cada cliente (solo avisos nuevos)
-function llenar(plantilla, v) {
-  const cuando = v.dias_restantes < 0 ? `venció el ${fecha(v.fecha_vencimiento)}`
-    : v.dias_restantes === 0 ? "vence hoy"
-    : `vence el ${fecha(v.fecha_vencimiento)} (en ${v.dias_restantes} días)`;
-  const valores = { cliente: v.cliente, servicio: v.servicio, linea: v.linea,
-    fecha: fecha(v.fecha_vencimiento), dias: v.dias_restantes, cuando };
-  return String(plantilla ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
-}
 if (ajustes.avisar_clientes) {
   let n = 0;
   for (const v of nuevos) {
     if (!v.email || v.recibir_avisos === false) continue;
-    const texto = llenar(ajustes.mensaje_cliente, v);
+    const correo = correoCliente(v, ajustes);
     const ok = await enviar({
       to: [v.email],
-      subject: llenar(ajustes.asunto_cliente, v),
-      html: `<div style="font-family:Arial,sans-serif;color:#1f2937;font-size:15px">${esc(texto).replace(/\n/g, "<br>")}</div>`,
-      text: texto,
+      ...correo,
       ...(ajustes.correo_respuesta ? { reply_to: ajustes.correo_respuesta } : {}),
     });
     if (ok) n++; else fallos++;

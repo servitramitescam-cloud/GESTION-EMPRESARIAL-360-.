@@ -9,7 +9,8 @@ const $ = (sel) => document.querySelector(sel);
 const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado: "Cancelado" };
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
-const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {} };
+const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {},
+  tiposNegocio: [], sugerencias: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -34,6 +35,17 @@ function normaliza(t) {
 const texto = (f, k) => (f.get(k) ?? "").trim() || null;
 const linea = (id) => datos.lineas.find((l) => l.id === id);
 const servicio = (id) => datos.servicios.find((s) => s.id === id);
+const tipoNegocio = (id) => datos.tiposNegocio.find((t) => t.id === id);
+
+// Qué más se le puede ofrecer: sugerencias de su tipo de negocio (o generales) de servicios que no tiene.
+function sugerenciasPara(c) {
+  const tiene = new Set(datos.tramites.filter((t) => t.cliente_id === c.id && t.estado !== "cancelado").map((t) => t.servicio_id));
+  const vistas = new Set();
+  return datos.sugerencias
+    .filter((s) => s.activo && (s.tipo_negocio_id == null || s.tipo_negocio_id === c.tipo_negocio_id))
+    .sort((a, b) => (b.tipo_negocio_id != null) - (a.tipo_negocio_id != null))
+    .filter((s) => servicio(s.servicio_id)?.activo && !tiene.has(s.servicio_id) && !vistas.has(s.servicio_id) && vistas.add(s.servicio_id));
+}
 const nombreServicio = (id) => {
   const s = servicio(id);
   return s ? `${linea(s.linea_id)?.nombre ?? ""} · ${s.nombre}` : "";
@@ -57,8 +69,8 @@ function llenarPlantilla(plantilla, v) {
 function enlaceWhatsApp(v) {
   const num = telefonoWa(v.telefono);
   if (!num) return "";
-  const msg = llenarPlantilla(datos.ajustes.mensaje_cliente ||
-    `Hola {cliente}, le saludamos de ${NEGOCIO.nombre}. Le recordamos que su {servicio} ({linea}) {cuando}.`, v);
+  const msg = `Hola, ${String(v.cliente).split(/\s+/)[0]}. ` + llenarPlantilla(datos.ajustes.mensaje_cliente ||
+    `Te escribimos de ${NEGOCIO.nombre}: tu {servicio} ({linea}) {cuando}.`, v);
   return `<a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
 }
 
@@ -145,16 +157,19 @@ $("#btn-salir").addEventListener("click", () => sb.auth.signOut());
 // ---------------------------------------------------------------- datos
 async function recargar() {
   try {
-    const [clientes, lineas, servicios, tramites, vencimientos] = await Promise.all([
+    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
       todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
       todo(() => sb.from("servicios").select("*").order("nombre")),
       todo(() => sb.from("tramites").select("*").order("creado_en", { ascending: false })),
       todo(() => sb.from("v_vencimientos").select("*").order("fecha_vencimiento")),
+      todo(() => sb.from("tipos_negocio").select("*").order("nombre")),
+      todo(() => sb.from("sugerencias").select("*").order("id")),
     ]);
     const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
-    Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {} });
+    Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
+      tiposNegocio, sugerencias });
   } catch (err) {
     console.error(err);
     aviso("No se pudieron cargar los datos: " + err.message);
@@ -163,6 +178,7 @@ async function recargar() {
   pintarClientes();
   pintarTramites();
   pintarCatalogo();
+  pintarVentas();
   pintarAjustes();
 }
 
@@ -225,10 +241,11 @@ function pintarClientes() {
     normaliza([c.nombre, c.documento, c.telefono, c.email].join(" ")).includes(q));
   const nTram = (id) => datos.tramites.filter((t) => t.cliente_id === id).length;
   $("#tabla-clientes").innerHTML = `
-    <thead><tr><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Trámites</th><th></th></tr></thead>
+    <thead><tr><th>Cliente</th><th>Negocio</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Trámites</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((c) => `
       <tr class="${c.activo ? "" : "inactivo"}">
         <td>${esc(c.nombre)}</td>
+        <td>${esc(tipoNegocio(c.tipo_negocio_id)?.nombre)}</td>
         <td>${esc(c.tipo_documento)} ${esc(c.documento)}</td>
         <td>${esc(c.telefono)}</td>
         <td>${esc(c.email)}</td>
@@ -238,7 +255,7 @@ function pintarClientes() {
           <button class="btn mini" data-editar-cliente="${c.id}">Editar</button>
           <button class="btn mini" data-tramite-para="${c.id}">+ Trámite</button>
         </div></td>
-      </tr>`).join("") : `<tr><td colspan="7" class="vacio">Aún no hay clientes.</td></tr>`}
+      </tr>`).join("") : `<tr><td colspan="8" class="vacio">Aún no hay clientes.</td></tr>`}
     </tbody>`;
 }
 $("#buscar-cliente").addEventListener("input", pintarClientes);
@@ -249,6 +266,9 @@ function formCliente(c = {}) {
   abrirModal(c.id ? "Editar cliente" : "Nuevo cliente", `
     <div class="rejilla">
       <label class="ancho">Nombre o razón social *<input name="nombre" required value="${esc(c.nombre)}"></label>
+      <label class="ancho">Tipo de negocio<select name="tipo_negocio_id"><option value="">Sin definir</option>${datos.tiposNegocio
+        .filter((t) => t.activo || t.id === c.tipo_negocio_id).map((t) =>
+        `<option value="${t.id}" ${t.id === c.tipo_negocio_id ? "selected" : ""}>${esc(t.nombre)}</option>`).join("")}</select></label>
       <label>Tipo de documento<select name="tipo_documento">${docs.map(([k, t]) =>
         `<option value="${k}" ${(c.tipo_documento ?? "CC") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Número de documento<input name="documento" value="${esc(c.documento)}"></label>
@@ -259,6 +279,8 @@ function formCliente(c = {}) {
       <label class="ancho">Notas<textarea name="notas">${esc(c.notas)}</textarea></label>
       <label class="check ancho"><input type="checkbox" name="recibir_avisos" ${c.recibir_avisos === false ? "" : "checked"}> Acepta recibir avisos de vencimiento por correo</label>
       <label class="check ancho"><input type="checkbox" name="activo" ${c.activo === false ? "" : "checked"}> Cliente activo</label>
+      ${c.id ? ((sug) => sug.length ? `<div class="ancho oferta"><b>💡 Puede ofrecerle:</b><ul>${sug.slice(0, 5).map((s) =>
+        `<li><b>${esc(servicio(s.servicio_id)?.nombre)}</b>${s.argumento ? " — " + esc(s.argumento) : ""}</li>`).join("")}</ul></div>` : "")(sugerenciasPara(c)) : ""}
     </div>`,
   async (f) => {
     const fila = {
@@ -266,6 +288,7 @@ function formCliente(c = {}) {
       telefono: texto(f, "telefono"), email: texto(f, "email"), direccion: texto(f, "direccion"),
       ciudad: texto(f, "ciudad"), notas: texto(f, "notas"), activo: f.get("activo") === "on",
       recibir_avisos: f.get("recibir_avisos") === "on",
+      tipo_negocio_id: f.get("tipo_negocio_id") ? Number(f.get("tipo_negocio_id")) : null,
     };
     const { error } = c.id
       ? await sb.from("clientes").update(fila).eq("id", c.id)
@@ -429,6 +452,75 @@ function formServicio(s = {}) {
   });
 }
 
+// ---------------------------------------------------------------- ventas
+function pintarVentas() {
+  const grupos = [{ id: null, nombre: "Cualquier negocio", activo: true }, ...datos.tiposNegocio];
+  const filas = grupos.map((tn) => {
+    const sug = datos.sugerencias.filter((s) => (s.tipo_negocio_id ?? null) === tn.id);
+    const nCli = tn.id == null ? datos.clientes.length : datos.clientes.filter((c) => c.tipo_negocio_id === tn.id).length;
+    return `
+      <tr class="grupo ${tn.activo ? "" : "inactivo"}">
+        <td colspan="2">${esc(tn.nombre)}${tn.activo ? "" : " (inactivo)"} <small class="sutil">· ${nCli} cliente${nCli === 1 ? "" : "s"}</small></td>
+        <td><div class="acciones-fila">
+          ${tn.id != null ? `<button class="btn mini" data-editar-tipo="${tn.id}">Editar</button>` : ""}
+          <button class="btn mini" data-sugerir-a="${tn.id ?? "todos"}">+ Sugerencia</button>
+        </div></td>
+      </tr>
+      ${sug.map((s) => `
+      <tr class="${s.activo ? "" : "inactivo"}">
+        <td style="padding-left:28px">${esc(nombreServicio(s.servicio_id))}</td>
+        <td class="sutil">${esc(s.argumento)}</td>
+        <td><button class="btn mini" data-editar-sugerencia="${s.id}">Editar</button></td>
+      </tr>`).join("") || `<tr><td colspan="3" class="sutil" style="padding-left:28px">Sin sugerencias.</td></tr>`}`;
+  }).join("");
+  $("#tabla-ventas").innerHTML = `
+    <thead><tr><th>Tipo de negocio / servicio a ofrecer</th><th>Por qué le sirve</th><th></th></tr></thead>
+    <tbody>${filas}</tbody>`;
+}
+$("#btn-nuevo-tipo").addEventListener("click", () => formTipo());
+$("#btn-nueva-sugerencia").addEventListener("click", () => formSugerencia());
+
+function formTipo(t = {}) {
+  abrirModal(t.id ? "Editar tipo de negocio" : "Nuevo tipo de negocio", `
+    <div class="rejilla">
+      <label class="ancho">Nombre *<input name="nombre" required placeholder="Ej.: Droguería" value="${esc(t.nombre)}"></label>
+      <label class="check"><input type="checkbox" name="activo" ${t.activo === false ? "" : "checked"}> Activo</label>
+    </div>`,
+  async (f) => {
+    const fila = { nombre: texto(f, "nombre"), activo: f.get("activo") === "on" };
+    const { error } = t.id
+      ? await sb.from("tipos_negocio").update(fila).eq("id", t.id)
+      : await sb.from("tipos_negocio").insert(fila);
+    if (error) throw error;
+    aviso("Tipo de negocio guardado");
+  });
+}
+
+function formSugerencia(s = {}) {
+  if (!datos.servicios.length) return aviso("Primero cree servicios en la pestaña Catálogo.");
+  abrirModal(s.id ? "Editar sugerencia" : "Nueva sugerencia", `
+    <div class="rejilla">
+      <label class="ancho">Para este tipo de negocio<select name="tipo_negocio_id">
+        <option value="">Cualquier negocio</option>
+        ${datos.tiposNegocio.map((t) => `<option value="${t.id}" ${t.id === s.tipo_negocio_id ? "selected" : ""}>${esc(t.nombre)}</option>`).join("")}
+      </select></label>
+      <label class="ancho">Servicio a ofrecer *<select name="servicio_id" required>${opcionesServicio(s.servicio_id)}</select></label>
+      <label class="ancho">Por qué le sirve (lo verá quien llame)<textarea name="argumento" placeholder="Ej.: Manipula alimentos: Salud lo revisa en sus visitas.">${esc(s.argumento)}</textarea></label>
+      <label class="check"><input type="checkbox" name="activo" ${s.activo === false ? "" : "checked"}> Activa</label>
+    </div>`,
+  async (f) => {
+    const fila = {
+      tipo_negocio_id: f.get("tipo_negocio_id") ? Number(f.get("tipo_negocio_id")) : null,
+      servicio_id: Number(f.get("servicio_id")), argumento: texto(f, "argumento"), activo: f.get("activo") === "on",
+    };
+    const { error } = s.id
+      ? await sb.from("sugerencias").update(fila).eq("id", s.id)
+      : await sb.from("sugerencias").insert(fila);
+    if (error) throw error;
+    aviso("Sugerencia guardada");
+  });
+}
+
 // ---------------------------------------------------------------- ajustes
 function pintarAjustes() {
   const f = $("#form-ajustes");
@@ -446,6 +538,8 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
     avisar_admins: f.get("avisar_admins") === "on", correos_admins: texto(f, "correos_admins"),
     avisar_clientes: f.get("avisar_clientes") === "on", correo_respuesta: texto(f, "correo_respuesta"),
     asunto_cliente: texto(f, "asunto_cliente"), mensaje_cliente: texto(f, "mensaje_cliente"),
+    nombre_negocio: texto(f, "nombre_negocio"), whatsapp_negocio: texto(f, "whatsapp_negocio"),
+    direccion_negocio: texto(f, "direccion_negocio"), sitio_web: texto(f, "sitio_web"),
     vigencia_meses_defecto: Number(f.get("vigencia_meses_defecto")),
     dias_aviso_defecto: Number(f.get("dias_aviso_defecto")),
   };
@@ -472,6 +566,9 @@ document.addEventListener("click", (e) => {
   if (d.editarLinea) formLinea(linea(id("editarLinea")));
   if (d.servicioEn) formServicio({ linea_id: id("servicioEn") });
   if (d.editarServicio) formServicio(servicio(id("editarServicio")));
+  if (d.editarTipo) formTipo(tipoNegocio(id("editarTipo")));
+  if (d.sugerirA) formSugerencia({ tipo_negocio_id: d.sugerirA === "todos" ? null : id("sugerirA") });
+  if (d.editarSugerencia) formSugerencia(datos.sugerencias.find((s) => s.id === id("editarSugerencia")));
 });
 
 // ---------------------------------------------------------------- ventana
