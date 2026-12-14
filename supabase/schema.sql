@@ -446,3 +446,7 @@ update public.ajustes set
   asunto_cliente  = replace(asunto_cliente, 'Empresarial-360', 'Empresarial 360'),
   mensaje_cliente = replace(mensaje_cliente, 'Empresarial-360', 'Empresarial 360')
 where id = 1;
+
+-- Seguridad del panel: minutos sin uso antes de cerrar la sesión.
+alter table public.ajustes add column if not exists minutos_inactividad integer not null default 15
+  check (minutos_inactividad between 1 and 480);

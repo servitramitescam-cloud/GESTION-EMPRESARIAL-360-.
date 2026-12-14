@@ -41,7 +41,7 @@
         <button class="pestana" data-vista="ajustes">Ajustes</button>
       </nav>
       <span class="usuario"><span id="usuario-email"></span>
-        <button id="btn-salir" class="btn enlace">Salir</button></span>
+        <button id="btn-salir" class="btn">Cerrar sesión</button></span>
     </header>
 
     <main>
@@ -140,6 +140,11 @@
           <div class="rejilla">
             <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses_defecto" required></label>
             <label>Avisar (días antes)<input type="number" min="0" name="dias_aviso_defecto" required></label>
+          </div>
+          <h2>Seguridad</h2>
+          <p class="sutil">La sesión se cierra sola si nadie usa el panel durante este tiempo, y también al cerrar el navegador.</p>
+          <div class="rejilla">
+            <label>Cerrar sesión tras (minutos sin uso)<input type="number" min="1" max="480" name="minutos_inactividad" required></label>
           </div>
           <div class="acciones"><button type="submit" class="btn primario">Guardar ajustes</button></div>
         </form>

@@ -3,7 +3,12 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
 
 // Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// La sesión vive solo en esta pestaña/navegador abierto: al cerrar el navegador se pierde.
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true },
+});
+// Limpia sesiones viejas que quedaron guardadas de forma permanente antes de este cambio.
+for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
 const $ = (sel) => document.querySelector(sel);
 
 const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado: "Cancelado" };
@@ -153,6 +158,26 @@ $("#form-login").addEventListener("submit", async (e) => {
   if (error) $("#login-error").textContent = "Correo o contraseña incorrectos.";
 });
 $("#btn-salir").addEventListener("click", () => sb.auth.signOut());
+
+// Cierre automático por inactividad (minutos configurables en Ajustes → Seguridad).
+let ultimoUso = Date.now();
+for (const ev of ["mousemove", "mousedown", "keydown", "scroll", "touchstart"])
+  document.addEventListener(ev, () => (ultimoUso = Date.now()), { passive: true });
+setInterval(async () => {
+  if (!sesionActual) return;
+  const minutos = Number(datos.ajustes.minutos_inactividad) || 15;
+  if (Date.now() - ultimoUso < minutos * 60000) return;
+  await sb.auth.signOut();
+  $("#login-error").textContent = `Por seguridad se cerró la sesión tras ${minutos} minutos sin uso.`;
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  // Al volver a la pestaña se revisa enseguida, sin esperar al siguiente ciclo.
+  if (document.visibilityState === "visible" && sesionActual &&
+    Date.now() - ultimoUso >= (Number(datos.ajustes.minutos_inactividad) || 15) * 60000) {
+    sb.auth.signOut();
+    $("#login-error").textContent = "Por seguridad se cerró la sesión por inactividad.";
+  }
+});
 
 // ---------------------------------------------------------------- datos
 async function recargar() {
@@ -635,6 +660,7 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
     direccion_negocio: texto(f, "direccion_negocio"), sitio_web: texto(f, "sitio_web"), logo_url: texto(f, "logo_url"),
     vigencia_meses_defecto: Number(f.get("vigencia_meses_defecto")),
     dias_aviso_defecto: Number(f.get("dias_aviso_defecto")),
+    minutos_inactividad: Number(f.get("minutos_inactividad")) || 15,
   };
   const { error } = await sb.from("ajustes").upsert({ id: 1, ...fila });
   if (error) return aviso("No se pudieron guardar los ajustes: " + error.message);
