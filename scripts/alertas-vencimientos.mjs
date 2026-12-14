@@ -37,7 +37,8 @@ const cabeceras = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type":
 async function rest(ruta, opciones = {}) {
   const r = await fetch(`${URL_SB}/rest/v1/${ruta}`, { ...opciones, headers: { ...cabeceras, ...opciones.headers } });
   if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
-  return r.status === 204 ? null : r.json();
+  const texto = await r.text(); // con "return=minimal" Supabase responde 201 sin cuerpo
+  return texto ? JSON.parse(texto) : null;
 }
 
 // Se avisa una vez cuando entra en "por vencer" y otra cuando vence.
