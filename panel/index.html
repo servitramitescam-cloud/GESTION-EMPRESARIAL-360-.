@@ -5,52 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Panel de administración · Gestión Empresarial 360</title>
+  <link rel="icon" href="../images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
   <!-- Ingreso -->
   <section id="vista-login" class="login" hidden>
+    <aside class="login-marca">
+      <img src="../images/logo.png" alt="Gestión Empresarial 360" class="login-logo">
+      <h2>Gestión segura<br><span>para tu negocio</span></h2>
+      <ul>
+        <li><i class="fa-solid fa-bell"></i> Avisos de vencimiento a tiempo</li>
+        <li><i class="fa-solid fa-users"></i> Clientes y establecimientos en un solo lugar</li>
+        <li><i class="fa-solid fa-chart-line"></i> Ideas de qué ofrecer a cada cliente</li>
+      </ul>
+      <small>Gestión Empresarial 360 · Bogotá</small>
+    </aside>
+    <div class="login-formularios">
     <form id="form-login" class="tarjeta login-caja">
-      <h1>Panel de administración</h1>
+      <h1>Ingresar al panel</h1>
       <p class="sutil">Acceso solo para administradores.</p>
       <label>Correo <input type="email" name="email" required autocomplete="username"></label>
       <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
       <button type="submit" class="btn primario">Entrar</button>
       <button type="button" id="btn-olvide" class="btn enlace">Olvidé mi contraseña</button>
-      <p id="login-error" class="error" role="alert"></p>
+      <p id="login-error" class="mensaje" role="alert"></p>
     </form>
     <form id="form-clave" class="tarjeta login-caja" hidden>
       <h1>Nueva contraseña</h1>
       <label>Contraseña nueva (mínimo 8 caracteres)
         <input type="password" name="clave" required minlength="8" autocomplete="new-password"></label>
       <button type="submit" class="btn primario">Guardar contraseña</button>
-      <p id="clave-error" class="error" role="alert"></p>
+      <p id="clave-error" class="mensaje" role="alert"></p>
     </form>
+    </div>
   </section>
 
   <!-- Aplicación -->
-  <div id="vista-app" hidden>
-    <header class="barra">
-      <strong>Gestión Empresarial 360 · Clientes</strong>
+  <div id="vista-app" class="app" hidden>
+    <aside class="lateral">
+      <div class="marca">
+        <img src="../images/logo.png" alt="">
+        <div><b>Gestión Empresarial 360</b><small>Panel de clientes</small></div>
+      </div>
       <nav>
-        <button class="pestana activa" data-vista="resumen">Vencimientos</button>
-        <button class="pestana" data-vista="clientes">Clientes</button>
-        <button class="pestana" data-vista="tramites">Trámites</button>
-        <button class="pestana" data-vista="catalogo">Catálogo</button>
-        <button class="pestana" data-vista="ventas">Ventas</button>
-        <button class="pestana" data-vista="ajustes">Ajustes</button>
+        <button class="pestana activa" data-vista="resumen" data-sub="Documentos de sus clientes que vencen pronto o ya vencieron."><i class="fa-solid fa-calendar-check"></i><span>Vencimientos</span></button>
+        <button class="pestana" data-vista="clientes" data-sub="Sus clientes y sus establecimientos."><i class="fa-solid fa-users"></i><span>Clientes</span></button>
+        <button class="pestana" data-vista="tramites" data-sub="Cada servicio que le ha hecho a un cliente."><i class="fa-solid fa-file-signature"></i><span>Trámites</span></button>
+        <button class="pestana" data-vista="catalogo" data-titulo="Catálogo de servicios" data-sub="Líneas y servicios que ofrece, con su duración y días de aviso."><i class="fa-solid fa-layer-group"></i><span>Catálogo</span></button>
+        <button class="pestana" data-vista="ventas" data-sub="Qué ofrecer a cada tipo de negocio."><i class="fa-solid fa-lightbulb"></i><span>Ventas</span></button>
+        <button class="pestana" data-vista="ajustes" data-sub="Correos, datos del negocio, seguridad y administradores."><i class="fa-solid fa-gear"></i><span>Ajustes</span></button>
       </nav>
-      <span class="usuario"><span id="usuario-email"></span>
-        <button id="btn-salir" class="btn">Cerrar sesión</button></span>
-    </header>
+      <div class="usuario">
+        <span id="usuario-inicial" class="avatar">?</span>
+        <span id="usuario-email"></span>
+        <button id="btn-salir" class="btn salir" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i><span>Salir</span></button>
+      </div>
+    </aside>
 
+    <div class="contenido">
+    <header class="encabezado">
+      <h1 id="titulo-vista">Vencimientos</h1>
+      <p id="sub-vista">Documentos de sus clientes que vencen pronto o ya vencieron.</p>
+    </header>
     <main>
       <!-- Vencimientos -->
       <section id="vista-resumen" class="vista">
         <div class="kpis">
-          <div class="kpi rojo"><span id="kpi-vencidos">0</span>Vencidos</div>
-          <div class="kpi amarillo"><span id="kpi-proximos">0</span>Por vencer</div>
-          <div class="kpi verde"><span id="kpi-aldia">0</span>Al día</div>
+          <div class="kpi rojo"><i class="fa-solid fa-circle-exclamation"></i><div><span id="kpi-vencidos">0</span>Vencidos</div></div>
+          <div class="kpi amarillo"><i class="fa-solid fa-hourglass-half"></i><div><span id="kpi-proximos">0</span>Por vencer</div></div>
+          <div class="kpi verde"><i class="fa-solid fa-circle-check"></i><div><span id="kpi-aldia">0</span>Al día</div></div>
         </div>
         <div class="filtros">
           <select id="filtro-semaforo">
@@ -60,7 +88,7 @@
             <option value="por_vencer">Por vencer</option>
             <option value="al_dia">Al día</option>
           </select>
-          <button id="btn-csv" class="btn">Descargar CSV</button>
+          <button id="btn-csv" class="btn"><i class="fa-solid fa-download"></i> Descargar CSV</button>
         </div>
         <div class="tabla-envoltura"><table id="tabla-vencimientos"></table></div>
       </section>
@@ -68,7 +96,7 @@
       <!-- Clientes -->
       <section id="vista-clientes" class="vista" hidden>
         <div class="filtros">
-          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre, documento, teléfono o correo">
+          <label class="buscador"><i class="fa-solid fa-magnifying-glass"></i><input id="buscar-cliente" type="search" placeholder="Buscar por nombre, documento, teléfono o correo"></label>
           <button id="btn-nuevo-cliente" class="btn primario">+ Nuevo cliente</button>
         </div>
         <div class="tabla-envoltura"><table id="tabla-clientes"></table></div>
@@ -77,7 +105,7 @@
       <!-- Trámites -->
       <section id="vista-tramites" class="vista" hidden>
         <div class="filtros">
-          <input id="buscar-tramite" type="search" placeholder="Buscar por cliente, línea, servicio o referencia">
+          <label class="buscador"><i class="fa-solid fa-magnifying-glass"></i><input id="buscar-tramite" type="search" placeholder="Buscar por cliente, línea, servicio o referencia"></label>
           <select id="filtro-estado">
             <option value="">Todos los estados</option>
             <option value="en_proceso">En proceso</option>
@@ -90,7 +118,7 @@
       </section>
       <!-- Catálogo de líneas y servicios -->
       <section id="vista-catalogo" class="vista" hidden>
-        <p class="sutil">Las <b>líneas</b> agrupan los <b>servicios</b> (ej.: RUNT → Trámite de matrícula).
+        <p class="nota"><i class="fa-solid fa-circle-info"></i> Las <b>líneas</b> agrupan los <b>servicios</b> (ej.: RUNT → Trámite de matrícula).
           En cada servicio se define cuánto dura el documento y con cuántos días de anticipación se avisa por correo.</p>
         <div class="filtros">
           <button id="btn-nueva-linea" class="btn">+ Nueva línea</button>
@@ -100,7 +128,7 @@
       </section>
       <!-- Ventas: tipos de negocio y qué ofrecer a cada uno -->
       <section id="vista-ventas" class="vista" hidden>
-        <p class="sutil">Según el <b>tipo de negocio</b> del cliente, el correo diario le recuerda qué más ofrecerle cuando lo llame.
+        <p class="nota"><i class="fa-solid fa-circle-info"></i> Según el <b>tipo de negocio</b> del cliente, el correo diario le recuerda qué más ofrecerle cuando lo llame.
           Solo se sugieren servicios que el cliente todavía no tiene. Una sugerencia para «Cualquier negocio» aplica a todos.</p>
         <div class="filtros">
           <button id="btn-nuevo-tipo" class="btn">+ Tipo de negocio</button>
@@ -161,22 +189,40 @@
         </section>
       </section>
     </main>
+    </div>
   </div>
 
   <!-- Ventana para formularios -->
   <dialog id="modal">
     <form id="modal-form" method="dialog">
-      <h2 id="modal-titulo"></h2>
+      <header class="modal-cab">
+        <h2 id="modal-titulo"></h2>
+        <button type="button" class="btn icono" id="modal-x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </header>
       <div id="modal-cuerpo"></div>
-      <p id="modal-error" class="error" role="alert"></p>
+      <div class="modal-pie">
+      <p id="modal-error" class="mensaje" role="alert"></p>
       <div class="acciones">
         <button type="button" class="btn" id="modal-cancelar">Cerrar</button>
         <button type="submit" class="btn primario" id="modal-guardar">Guardar</button>
       </div>
+      </div>
     </form>
   </dialog>
 
-  <div id="aviso" class="aviso" hidden></div>
+  <!-- Confirmaciones -->
+  <dialog id="confirmar" class="confirmar">
+    <div class="confirmar-icono"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <h2 id="confirmar-titulo"></h2>
+    <p id="confirmar-texto"></p>
+    <div class="acciones">
+      <button type="button" class="btn" id="confirmar-no">Cancelar</button>
+      <button type="button" class="btn primario" id="confirmar-si">Sí</button>
+    </div>
+  </dialog>
+
+  <!-- Avisos emergentes -->
+  <div id="avisos" class="avisos" aria-live="polite"></div>
 
   <script type="module" src="app.js"></script>
 </body>

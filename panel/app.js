@@ -28,12 +28,65 @@ function fecha(iso) {
   const [a, m, d] = iso.slice(0, 10).split("-");
   return `${d}/${m}/${a}`;
 }
-function aviso(texto) {
-  const el = $("#aviso");
-  el.textContent = texto;
-  el.hidden = false;
-  clearTimeout(aviso.t);
-  aviso.t = setTimeout(() => (el.hidden = true), 3500);
+// Avisos emergentes con la marca: tipo = "exito" | "info" | "advertencia" | "error".
+const ICONOS = { exito: "fa-circle-check", info: "fa-circle-info", advertencia: "fa-triangle-exclamation", error: "fa-circle-xmark" };
+const TITULOS = { exito: "Listo", info: "Para tener en cuenta", advertencia: "Atención", error: "No se pudo completar" };
+function aviso(texto, tipo = "exito") {
+  const cont = $("#avisos");
+  const el = document.createElement("div");
+  el.className = "toast " + tipo;
+  el.setAttribute("role", tipo === "error" ? "alert" : "status");
+  el.innerHTML = `<i class="fa-solid ${ICONOS[tipo]}"></i>
+    <div><b>${TITULOS[tipo]}</b><p></p></div>
+    <button type="button" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>`;
+  el.querySelector("p").textContent = texto;
+  const cerrar = () => { el.classList.add("saliendo"); setTimeout(() => el.remove(), 250); };
+  el.querySelector("button").addEventListener("click", cerrar);
+  cont.append(el);
+  while (cont.children.length > 4) cont.firstElementChild.remove();
+  setTimeout(cerrar, tipo === "error" ? 9000 : tipo === "advertencia" ? 6500 : 4000);
+}
+// Mensaje fijo dentro de un formulario (ingreso, ventana): tipo = "error" | "info" | "exito".
+function estado(sel, texto, tipo = "error") {
+  const el = $(sel);
+  el.textContent = texto || "";
+  el.dataset.tipo = tipo;
+}
+// Error de validación propio: su texto ya es claro y se muestra tal cual.
+class Validacion extends Error {}
+// Convierte errores técnicos en mensajes claros.
+function mensajeError(err) {
+  const m = String(err?.message ?? err ?? "");
+  if (err?.code === "23505") return "Ya existe un registro con esos datos. No se permiten duplicados.";
+  if (err?.code === "23503") return "No se puede, porque hay otros registros que dependen de este. Márquelo como inactivo.";
+  if (err?.code === "23514" || err?.code === "22P02") return "Hay un dato con un formato que no es válido. Revise los campos.";
+  if (/permission denied|row-level security|not authorized|42501/i.test(m + (err?.code ?? "")))
+    return "No tiene permiso para hacer esto. Cierre sesión y vuelva a entrar.";
+  if (/jwt|token.*expired|session/i.test(m)) return "Su sesión venció. Vuelva a entrar.";
+  if (/failed to fetch|network|load failed|fetch/i.test(m)) return "No hay conexión con el servidor. Revise su internet e intente de nuevo.";
+  if (/rate limit|too many|security purposes/i.test(m)) return "Demasiados intentos seguidos. Espere un minuto e intente de nuevo.";
+  if (/password.*(at least|short|weak)/i.test(m)) return "La contraseña es muy corta o muy fácil. Use al menos 8 caracteres.";
+  if (/same.*password|different from the old/i.test(m)) return "La contraseña nueva debe ser distinta a la anterior.";
+  if (/invalid.*email|email.*invalid/i.test(m)) return "El correo no es válido.";
+  if (/already (been )?registered|already exists/i.test(m)) return "Ese correo ya está registrado.";
+  return "Ocurrió un problema inesperado. Intente de nuevo y, si sigue pasando, avísele a soporte.";
+}
+// Confirmación con la marca (reemplaza confirm() del navegador).
+function confirmar(texto, { titulo = "¿Está segura?", boton = "Sí, continuar", peligro = false } = {}) {
+  return new Promise((ok) => {
+    const d = $("#confirmar");
+    $("#confirmar-titulo").textContent = titulo;
+    $("#confirmar-texto").textContent = texto;
+    const si = $("#confirmar-si");
+    si.textContent = boton;
+    si.className = "btn " + (peligro ? "peligro" : "primario");
+    d.dataset.tipo = peligro ? "peligro" : "info";
+    const fin = (v) => { d.close(); si.onclick = $("#confirmar-no").onclick = null; ok(v); };
+    si.onclick = () => fin(true);
+    $("#confirmar-no").onclick = () => fin(false);
+    d.oncancel = () => fin(false);
+    d.showModal();
+  });
 }
 function normaliza(t) {
   return String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -95,7 +148,7 @@ async function todo(consulta) {
 async function iniciar() {
   if (SUPABASE_URL.includes("SU-PROYECTO")) {
     $("#vista-login").hidden = false;
-    $("#login-error").textContent = "Falta configurar panel/config.js con los datos de Supabase.";
+    estado("#login-error", "El panel aún no está conectado a la base de datos. Falta configurar panel/config.js.");
     return;
   }
   const { data: { session } } = await sb.auth.getSession();
@@ -119,7 +172,7 @@ async function mostrar(session) {
       await sb.auth.signOut({ scope: "local" });
       $("#vista-app").hidden = true;
       $("#vista-login").hidden = false;
-      $("#login-error").textContent = "Este usuario no es administrador.";
+      estado("#login-error", "Este correo no está registrado como administrador.");
       return;
     }
   }
@@ -127,6 +180,7 @@ async function mostrar(session) {
   $("#vista-app").hidden = !session;
   if (session) {
     $("#usuario-email").textContent = email;
+    $("#usuario-inicial").textContent = (email || "?").charAt(0).toUpperCase();
     if (vieneDeEnlace) {
       $("#vista-app").hidden = true;
       $("#vista-login").hidden = false;
@@ -140,17 +194,18 @@ async function mostrar(session) {
 
 $("#btn-olvide").addEventListener("click", async () => {
   const email = $("#form-login").email.value.trim();
-  if (!email) return ($("#login-error").textContent = "Escriba su correo y vuelva a pulsar «Olvidé mi contraseña».");
+  if (!email) return estado("#login-error", "Escriba su correo y vuelva a pulsar «Olvidé mi contraseña».", "info");
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  $("#login-error").textContent = error
-    ? "No se pudo enviar el correo: " + error.message
-    : "Si el correo es de un administrador, le llegará un enlace para crear una contraseña nueva.";
+  if (error) console.error(error);
+  estado("#login-error", error
+    ? mensajeError(error)
+    : "Si el correo es de un administrador, le llegará un enlace para crear una contraseña nueva.", error ? "error" : "exito");
 });
 
 $("#form-clave").addEventListener("submit", async (e) => {
   e.preventDefault();
   const { error } = await sb.auth.updateUser({ password: e.target.clave.value });
-  if (error) return ($("#clave-error").textContent = "No se pudo guardar: " + error.message);
+  if (error) return (console.error(error), estado("#clave-error", mensajeError(error)));
   history.replaceState(null, "", location.pathname);
   location.reload();
 });
@@ -158,9 +213,13 @@ $("#form-clave").addEventListener("submit", async (e) => {
 $("#form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  $("#login-error").textContent = "";
+  estado("#login-error", "");
+  const boton = e.target.querySelector("[type=submit]");
+  boton.disabled = true;
   const { error } = await sb.auth.signInWithPassword({ email: f.get("email"), password: f.get("password") });
-  if (error) $("#login-error").textContent = "Correo o contraseña incorrectos.";
+  boton.disabled = false;
+  if (error) estado("#login-error", /invalid login|credentials/i.test(error.message)
+    ? "El correo o la contraseña no son correctos." : mensajeError(error));
 });
 $("#btn-salir").addEventListener("click", () => sb.auth.signOut({ scope: "local" }));
 
@@ -173,14 +232,14 @@ setInterval(async () => {
   const minutos = Number(datos.ajustes.minutos_inactividad) || 15;
   if (Date.now() - ultimoUso < minutos * 60000) return;
   await sb.auth.signOut({ scope: "local" });
-  $("#login-error").textContent = `Por seguridad se cerró la sesión tras ${minutos} minutos sin uso.`;
+  estado("#login-error", `Por seguridad cerramos la sesión tras ${minutos} minutos sin uso. Vuelva a entrar.`, "info");
 }, 30000);
 document.addEventListener("visibilitychange", () => {
   // Al volver a la pestaña se revisa enseguida, sin esperar al siguiente ciclo.
   if (document.visibilityState === "visible" && sesionActual &&
     Date.now() - ultimoUso >= (Number(datos.ajustes.minutos_inactividad) || 15) * 60000) {
     sb.auth.signOut({ scope: "local" });
-    $("#login-error").textContent = "Por seguridad se cerró la sesión por inactividad.";
+    estado("#login-error", "Por seguridad cerramos la sesión por inactividad. Vuelva a entrar.", "info");
   }
 });
 
@@ -209,10 +268,10 @@ async function recargar() {
       sesionActual = undefined;
       $("#vista-app").hidden = true;
       $("#vista-login").hidden = false;
-      $("#login-error").textContent = "La sesión se cerró. Vuelva a entrar.";
+      estado("#login-error", "Su sesión se cerró. Vuelva a entrar.", "info");
       return;
     }
-    aviso("No se pudieron cargar los datos: " + err.message);
+    aviso("No pudimos cargar la información. " + mensajeError(err), "error");
   }
   pintarResumen();
   pintarClientes();
@@ -226,6 +285,8 @@ async function recargar() {
 // ---------------------------------------------------------------- pestañas
 document.querySelectorAll(".pestana").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll(".pestana").forEach((x) => x.classList.toggle("activa", x === b));
+  $("#titulo-vista").textContent = b.dataset.titulo || b.textContent.trim();
+  $("#sub-vista").textContent = b.dataset.sub || "";
   document.querySelectorAll(".vista").forEach((v) => (v.hidden = v.id !== "vista-" + b.dataset.vista));
 }));
 
@@ -374,7 +435,7 @@ function activarVistaDireccion() {
 function leerDireccion(f) {
   const partes = partesDireccion(f);
   const direccion = armarDireccion(partes);
-  if (partes && !direccion) throw new Error("Complete la dirección: tipo de vía, número, # número y placa.");
+  if (partes && !direccion) throw new Validacion("Complete la dirección: tipo de vía, número, # número y placa.");
   return { direccion: direccion?.toUpperCase() ?? null, direccion_partes: partes, ciudad: (f.get("ciudad") || "").toUpperCase() || null };
 }
 
@@ -404,6 +465,7 @@ function formCliente(c = {}) {
   const ests = c.id ? datos.establecimientos.filter((e) => e.cliente_id === c.id) : [];
   abrirModal(c.id ? "Editar cliente" : "Nuevo cliente", `
     <div class="rejilla">
+      <h3 class="seccion ancho">Datos del cliente</h3>
       <label class="ancho">Nombre o razón social *<input name="nombre" required class="mayus" value="${esc(c.nombre)}"></label>
       <label class="ancho">Tipo de negocio<select name="tipo_negocio_id"><option value="">Sin definir</option>${datos.tiposNegocio
         .filter((t) => t.activo || t.id === c.tipo_negocio_id).map((t) =>
@@ -411,18 +473,20 @@ function formCliente(c = {}) {
       <label>Tipo de documento<select name="tipo_documento">${docs.map(([k, t]) =>
         `<option value="${k}" ${(c.tipo_documento ?? "CC") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <div class="doc-fila">
-        <label>Número de documento (sin puntos)<input name="documento" inputmode="numeric" value="${esc(numDoc)}"></label>
+        <label>Número de documento<input name="documento" inputmode="numeric" placeholder="Sin puntos ni espacios" value="${esc(numDoc)}"></label>
         <label class="dv" ${(c.tipo_documento ?? "CC") === "NIT" ? "" : "hidden"}>DV<input name="dv" inputmode="numeric" maxlength="1" value="${esc(dvDoc)}"></label>
       </div>
-      <label>Celular / WhatsApp (10 dígitos)<input name="telefono" inputmode="tel" placeholder="3001234567" value="${esc(c.telefono)}"></label>
+      <h3 class="seccion ancho">Contacto</h3>
+      <label>Celular / WhatsApp<input name="telefono" inputmode="tel" placeholder="10 dígitos, ej. 3001234567" value="${esc(c.telefono)}"></label>
       <label>Correo<input name="email" type="email" value="${esc(c.email)}"></label>
       ${htmlDireccion(c.direccion_partes ?? {}, c.ciudad, c.direccion && !c.direccion_partes ? c.direccion : null)}
       ${c.id ? `<div class="ancho establecimientos">
-        <b>Establecimientos (${ests.length})</b>
-        ${ests.length ? `<ul>${ests.map((e) => `<li>${esc(e.nombre)}${e.direccion ? " — " + esc(e.direccion) : ""}${e.activo ? "" : " (inactivo)"}
+        <div class="est-cab"><b>Establecimientos <span class="contador">${ests.length}</span></b>
+        <button type="button" class="btn mini" data-nuevo-est="${c.id}">+ Establecimiento</button></div>
+        ${ests.length ? `<ul>${ests.map((e) => `<li><span><b>${esc(e.nombre)}</b>${e.direccion ? `<small>${esc(e.direccion)}</small>` : ""}${e.activo ? "" : " <em>(inactivo)</em>"}</span>
           <button type="button" class="btn mini" data-editar-est="${e.id}">Editar</button></li>`).join("")}</ul>` : `<p class="sutil">Sin establecimientos registrados.</p>`}
-        <button type="button" class="btn mini" data-nuevo-est="${c.id}">+ Establecimiento</button>
       </div>` : `<p class="ancho sutil">Después de guardar el cliente podrá agregarle sus establecimientos.</p>`}
+      <h3 class="seccion ancho">Otros datos</h3>
       <label class="ancho">Notas<textarea name="notas">${esc(c.notas)}</textarea></label>
       <label class="check ancho"><input type="checkbox" name="recibir_avisos" ${c.recibir_avisos === false ? "" : "checked"}> Acepta recibir avisos de vencimiento por correo</label>
       <label class="check ancho"><input type="checkbox" name="activo" ${c.activo === false ? "" : "checked"}> Cliente activo</label>
@@ -437,19 +501,19 @@ function formCliente(c = {}) {
       if (tipo === "PAS" || tipo === "OTRO") documento = crudo.toUpperCase().replace(/[\s.,-]/g, "");
       else {
         const num = soloDigitos(crudo.split("-")[0]);
-        if (!num) throw new Error("El número de documento solo debe tener dígitos.");
+        if (!num) throw new Validacion("El número de documento solo debe tener dígitos.");
         documento = num;
         if (tipo === "NIT") {
           const dv = soloDigitos(f.get("dv"));
-          if (dv === "") throw new Error("Escriba el dígito de verificación (DV) del NIT.");
+          if (dv === "") throw new Validacion("Escriba el dígito de verificación (DV) del NIT.");
           if (Number(dv) !== digitoVerificacion(num))
-            throw new Error(`El dígito de verificación no corresponde al NIT ${num} (debería ser ${digitoVerificacion(num)}).`);
+            throw new Validacion(`El dígito de verificación no corresponde al NIT ${num} (debería ser ${digitoVerificacion(num)}).`);
           documento = `${num}-${dv}`;
         }
       }
     }
     const telefono = celularNormalizado(f.get("telefono"));
-    if (telefono && telefono.length !== 10) throw new Error("El celular debe tener 10 dígitos, por ejemplo 3001234567.");
+    if (telefono && telefono.length !== 10) throw new Validacion("El celular debe tener 10 dígitos, por ejemplo 3001234567.");
     const fila = {
       nombre: (texto(f, "nombre") ?? "").replace(/\s+/g, " ").toUpperCase(), tipo_documento: tipo, documento,
       telefono: telefono || null, email: texto(f, "email")?.toLowerCase() ?? null,
@@ -463,7 +527,7 @@ function formCliente(c = {}) {
       const igual = datos.clientes.find((x) => x.id !== c.id && numeroDocumento(x.documento) === numeroDocumento(documento));
       if (igual) {
         const n = datos.establecimientos.filter((e) => e.cliente_id === igual.id).length;
-        throw new Error(`Ese documento ya es de ${igual.nombre} (${n} establecimiento${n === 1 ? "" : "s"}). Si es otro local, agréguelo como establecimiento de ese cliente.`);
+        throw new Validacion(`Ese documento ya es de ${igual.nombre} (${n} establecimiento${n === 1 ? "" : "s"}). Si es otro local, agréguelo como establecimiento de ese cliente.`);
       }
     }
     const { error } = c.id
@@ -534,8 +598,8 @@ function opcionesServicio(seleccionado) {
 }
 
 function formTramite(t = {}, { renuevaA = null } = {}) {
-  if (!datos.clientes.length) return aviso("Primero cree un cliente.");
-  if (!datos.servicios.length) return aviso("Primero cree un servicio en la pestaña Catálogo.");
+  if (!datos.clientes.length) return aviso("Primero cree un cliente.", "advertencia");
+  if (!datos.servicios.length) return aviso("Primero cree un servicio en la pestaña Catálogo.", "advertencia");
   const opCli = datos.clientes.filter((c) => c.activo || c.id === t.cliente_id).map((c) =>
     `<option value="${c.id}" ${c.id === t.cliente_id ? "selected" : ""}>${esc(c.nombre)}${c.documento ? " · " + esc(c.documento) : ""}</option>`).join("");
   const opEst = Object.entries(ESTADOS).map(([k, v]) =>
@@ -632,7 +696,7 @@ function formLinea(l = {}) {
 }
 
 function formServicio(s = {}) {
-  if (!datos.lineas.length) return aviso("Primero cree una línea.");
+  if (!datos.lineas.length) return aviso("Primero cree una línea.", "advertencia");
   const noVence = s.id ? s.vigencia_meses == null : false;
   abrirModal(s.id ? "Editar servicio" : "Nuevo servicio", `
     <div class="rejilla">
@@ -648,7 +712,7 @@ function formServicio(s = {}) {
   async (f) => {
     const sinVencimiento = f.get("no_vence") === "on";
     if (!sinVencimiento && !(Number(f.get("vigencia_meses")) > 0)) {
-      throw new Error("Escriba la duración en meses o marque «El documento no vence».");
+      throw new Validacion("Escriba la duración en meses o marque «El documento no vence».");
     }
     const fila = {
       linea_id: Number(f.get("linea_id")), nombre: texto(f, "nombre"),
@@ -708,7 +772,7 @@ function formTipo(t = {}) {
 }
 
 function formSugerencia(s = {}) {
-  if (!datos.servicios.length) return aviso("Primero cree servicios en la pestaña Catálogo.");
+  if (!datos.servicios.length) return aviso("Primero cree servicios en la pestaña Catálogo.", "advertencia");
   abrirModal(s.id ? "Editar sugerencia" : "Nueva sugerencia", `
     <div class="rejilla">
       <label class="ancho">Para este tipo de negocio<select name="tipo_negocio_id">
@@ -756,7 +820,7 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
     minutos_inactividad: Number(f.get("minutos_inactividad")) || 15,
   };
   const { error } = await sb.from("ajustes").upsert({ id: 1, ...fila });
-  if (error) return aviso("No se pudieron guardar los ajustes: " + error.message);
+  if (error) return (console.error(error), aviso(mensajeError(error), "error"));
   aviso("Ajustes guardados");
   await recargar();
 });
@@ -782,7 +846,7 @@ $("#form-admin").addEventListener("submit", async (e) => {
   boton.disabled = false;
   let msg = error ? error.message : data?.error;
   if (error?.context?.json) msg = (await error.context.json().catch(() => null))?.error || msg;
-  if (msg) return aviso("No se pudo invitar: " + msg);
+  if (msg) return (console.error(msg), aviso(/administrador|ya es|registrad|válido|valido/i.test(msg) ? msg : mensajeError({ message: msg }), "error"));
   aviso(data?.yaExistia
     ? "Agregado. Esa persona ya tenía cuenta: que entre con «Olvidé mi contraseña»."
     : "Invitación enviada a " + f.get("email"));
@@ -790,9 +854,10 @@ $("#form-admin").addEventListener("submit", async (e) => {
   await recargar();
 });
 async function quitarAdmin(email) {
-  if (!confirm(`¿Quitar a ${email} de los administradores? Ya no podrá entrar al panel.`)) return;
+  if (!(await confirmar(`${email} ya no podrá entrar al panel.`,
+    { titulo: "¿Quitar este administrador?", boton: "Sí, quitar", peligro: true }))) return;
   const { error } = await sb.from("administradores").delete().eq("email", email);
-  if (error) return aviso("No se pudo quitar: " + error.message);
+  if (error) return (console.error(error), aviso(mensajeError(error), "error"));
   aviso("Administrador quitado");
   await recargar();
 }
@@ -827,11 +892,12 @@ let alGuardar = null;
 function abrirModal(titulo, html, guardar) {
   $("#modal-titulo").textContent = titulo;
   $("#modal-cuerpo").innerHTML = html;
-  $("#modal-error").textContent = "";
+  estado("#modal-error", "");
   alGuardar = guardar;
   $("#modal").showModal();
 }
 $("#modal-cancelar").addEventListener("click", () => $("#modal").close());
+$("#modal-x").addEventListener("click", () => $("#modal").close());
 $("#modal-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const boton = $("#modal-guardar");
@@ -842,11 +908,10 @@ $("#modal-form").addEventListener("submit", async (e) => {
     await recargar();
   } catch (err) {
     console.error(err);
-    $("#modal-error").textContent = err.code === "23505"
-      ? "Ya existe un registro con ese nombre o documento (no se permiten duplicados)."
-      : err.code === "23503"
-        ? "No se puede: hay trámites o servicios que dependen de este registro. Márquelo como inactivo."
-        : "No se pudo guardar: " + err.message;
+    estado("#modal-error", err instanceof Validacion ? err.message
+      : err.code === "23505" ? "Ya existe un registro con ese nombre o documento. No se permiten duplicados."
+      : mensajeError(err), err instanceof Validacion ? "advertencia" : "error");
+    $("#modal-error").scrollIntoView({ block: "nearest" });
   } finally {
     boton.disabled = false;
   }
