@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Panel de administración · Gestión Empresarial-360</title>
+  <title>Panel de administración · Gestión Empresarial 360</title>
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
@@ -31,7 +31,7 @@
   <!-- Aplicación -->
   <div id="vista-app" hidden>
     <header class="barra">
-      <strong>Gestión Empresarial-360 · Clientes</strong>
+      <strong>Gestión Empresarial 360 · Clientes</strong>
       <nav>
         <button class="pestana activa" data-vista="resumen">Vencimientos</button>
         <button class="pestana" data-vista="clientes">Clientes</button>
@@ -41,7 +41,7 @@
         <button class="pestana" data-vista="ajustes">Ajustes</button>
       </nav>
       <span class="usuario"><span id="usuario-email"></span>
-        <button id="btn-salir" class="btn enlace">Salir</button></span>
+        <button id="btn-salir" class="btn">Cerrar sesión</button></span>
     </header>
 
     <main>
@@ -140,6 +140,11 @@
           <div class="rejilla">
             <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses_defecto" required></label>
             <label>Avisar (días antes)<input type="number" min="0" name="dias_aviso_defecto" required></label>
+          </div>
+          <h2>Seguridad</h2>
+          <p class="sutil">La sesión se cierra sola si nadie usa el panel durante este tiempo, y también al cerrar el navegador.</p>
+          <div class="rejilla">
+            <label>Cerrar sesión tras (minutos sin uso)<input type="number" min="1" max="480" name="minutos_inactividad" required></label>
           </div>
           <div class="acciones"><button type="submit" class="btn primario">Guardar ajustes</button></div>
         </form>

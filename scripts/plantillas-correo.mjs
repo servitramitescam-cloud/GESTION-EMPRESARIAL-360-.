@@ -78,7 +78,7 @@ ${pie}
 
 // ---------------------------------------------------------------- correo al cliente
 export function correoCliente(v, aj) {
-  const negocio = aj.nombre_negocio || "Gestión Empresarial-360";
+  const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const vencido = v.dias_restantes < 0;
   const wa = numeroWa(aj.whatsapp_negocio);
   const textoWa = `Hola, soy ${v.cliente}. Quiero que me ayuden con mi ${v.servicio}.`;
@@ -141,7 +141,7 @@ export function correoCliente(v, aj) {
 // ---------------------------------------------------------------- correo a los administradores
 // nuevos: avisos de hoy; otros: el resto de pendientes; sugerencias: { cliente_id: [ {servicio, linea, argumento} ] }
 export function correoAdmin(nuevos, otros, sugerencias, aj, panelUrl) {
-  const negocio = aj.nombre_negocio || "Gestión Empresarial-360";
+  const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const n = nuevos.length;
 
   const tarjeta = (v) => {

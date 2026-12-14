@@ -75,7 +75,7 @@ Pendiente:
    - *Secrets*: `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API Keys → **Secret key**)
      y `RESEND_API_KEY` (Resend → API Keys → Create, permiso *Sending access*).
    - *Variables*: `SUPABASE_URL` = `https://tkakdtztdqtxxqksuhdy.supabase.co`,
-     `ALERTA_EMAIL_DE` = `Gestión Empresarial-360 <avisos@servitramitescamaradecomercio.com>`,
+     `ALERTA_EMAIL_DE` = `Gestión Empresarial 360 <avisos@servitramitescamaradecomercio.com>`,
      `PANEL_URL` = `https://www.servitramitescamaradecomercio.com/panel/` y, al final,
      `ALERTAS_ACTIVAS` = `si`.
 3. **Unir el PR** para publicar `/panel/`.

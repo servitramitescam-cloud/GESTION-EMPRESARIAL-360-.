@@ -1,5 +1,5 @@
 -- =====================================================================
--- GESTIÓN EMPRESARIAL-360 · Mini CRM de clientes y vencimientos
+-- GESTIÓN EMPRESARIAL 360 · Mini CRM de clientes y vencimientos
 -- Esquema para Supabase (PostgreSQL 15+)
 --
 -- Cómo usarlo: en Supabase abra "SQL Editor", pegue todo este archivo
@@ -87,7 +87,7 @@ create table if not exists public.clientes (
   telefono        text,                       -- celular / WhatsApp
   email           text,
   direccion       text,
-  ciudad          text default 'Bogotá',
+  ciudad          text default 'Bogotá D.C.',
   notas           text,
   recibir_avisos  boolean not null default true,  -- el cliente acepta recibir correos de aviso
   activo          boolean not null default true,
@@ -95,6 +95,12 @@ create table if not exists public.clientes (
   actualizado_en  timestamptz not null default now()
 );
 alter table public.clientes add column if not exists recibir_avisos boolean not null default true;
+-- Dirección normalizada: las partes elegidas en las listas del panel (tipo de vía, número, letra, etc.).
+alter table public.clientes add column if not exists direccion_partes jsonb;
+alter table public.clientes alter column ciudad set default 'Bogotá D.C.';
+-- Sin duplicados: un mismo documento no puede repetirse.
+create unique index if not exists clientes_documento_unico
+  on public.clientes (tipo_documento, documento) where documento is not null;
 
 alter table public.clientes add column if not exists
   tipo_negocio_id bigint references public.tipos_negocio(id) on delete set null;
@@ -146,14 +152,14 @@ create table if not exists public.ajustes (
   correo_respuesta       text,     -- a dónde llegan las respuestas de los clientes
   asunto_cliente         text not null default 'Recordatorio: {servicio} {cuando}',
   mensaje_cliente        text not null default
-    'Hola {cliente}, le saludamos de Gestión Empresarial-360. Le recordamos que su {servicio} ({linea}) {cuando}. ¿Desea que le ayudemos con la renovación? Quedamos atentos.',
+    'Hola {cliente}, le saludamos de Gestión Empresarial 360. Le recordamos que su {servicio} ({linea}) {cuando}. ¿Desea que le ayudemos con la renovación? Quedamos atentos.',
   vigencia_meses_defecto integer not null default 12 check (vigencia_meses_defecto > 0),
   dias_aviso_defecto     integer not null default 15 check (dias_aviso_defecto >= 0),
   actualizado_en         timestamptz not null default now()
 );
 insert into public.ajustes (id) values (1) on conflict (id) do nothing;
 
-alter table public.ajustes add column if not exists nombre_negocio    text not null default 'Gestión Empresarial-360';
+alter table public.ajustes add column if not exists nombre_negocio    text not null default 'Gestión Empresarial 360';
 alter table public.ajustes add column if not exists whatsapp_negocio  text default '3238593254';
 alter table public.ajustes add column if not exists direccion_negocio text default 'Calle 16 Sur # 18-33, Local 204, Bogotá';
 alter table public.ajustes add column if not exists sitio_web         text default 'https://www.servitramitescamaradecomercio.com';
@@ -162,14 +168,14 @@ alter table public.ajustes add column if not exists logo_url          text defau
 -- Textos cálidos por defecto para el correo al cliente (solo si siguen los textos iniciales).
 alter table public.ajustes alter column asunto_cliente set default '{cliente}, te ayudamos a tener tu {servicio} al día';
 alter table public.ajustes alter column mensaje_cliente set default
-  'Sabemos que tu negocio es parte de tu familia, y en Gestión Empresarial-360 queremos que siga funcionando tranquilo, sin sustos ni multas.
+  'Sabemos que tu negocio es parte de tu familia, y en Gestión Empresarial 360 queremos que siga funcionando tranquilo, sin sustos ni multas.
 
 Por eso te escribimos con tiempo: tu {servicio} {cuando}.
 
 No tienes que hacer filas ni llenar formularios. Escríbenos y nosotros nos encargamos de todo, de principio a fin.';
 update public.ajustes set
   asunto_cliente  = '{cliente}, te ayudamos a tener tu {servicio} al día',
-  mensaje_cliente = 'Sabemos que tu negocio es parte de tu familia, y en Gestión Empresarial-360 queremos que siga funcionando tranquilo, sin sustos ni multas.
+  mensaje_cliente = 'Sabemos que tu negocio es parte de tu familia, y en Gestión Empresarial 360 queremos que siga funcionando tranquilo, sin sustos ni multas.
 
 Por eso te escribimos con tiempo: tu {servicio} {cuando}.
 
@@ -431,3 +437,16 @@ where not exists (
   select 1 from public.sugerencias x
   where coalesce(x.tipo_negocio_id, 0) = coalesce(tn.id, 0) and x.servicio_id = s.id
 );
+
+-- ---------------------------------------------------------------------
+-- 2026-12-14: la marca se escribe "Gestión Empresarial 360" (sin guion).
+-- ---------------------------------------------------------------------
+update public.ajustes set
+  nombre_negocio  = replace(nombre_negocio, 'Empresarial-360', 'Empresarial 360'),
+  asunto_cliente  = replace(asunto_cliente, 'Empresarial-360', 'Empresarial 360'),
+  mensaje_cliente = replace(mensaje_cliente, 'Empresarial-360', 'Empresarial 360')
+where id = 1;
+
+-- Seguridad del panel: minutos sin uso antes de cerrar la sesión.
+alter table public.ajustes add column if not exists minutos_inactividad integer not null default 15
+  check (minutos_inactividad between 1 and 480);

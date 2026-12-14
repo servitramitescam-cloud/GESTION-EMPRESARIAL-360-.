@@ -7,6 +7,6 @@ export const SUPABASE_ANON_KEY = "sb_publishable_o_zPbsu4WdmlvfpzU8uHPQ_8I_EqJIW
 
 // Número de WhatsApp del negocio (se usa en la firma de los mensajes).
 export const NEGOCIO = {
-  nombre: "Gestión Empresarial-360",
+  nombre: "Gestión Empresarial 360",
   whatsapp: "323 859 3254",
 };
