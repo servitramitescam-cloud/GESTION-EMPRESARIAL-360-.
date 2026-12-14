@@ -122,3 +122,6 @@ tr.inactivo td { opacity: .55; }
 .oferta ul { margin: 6px 0 0; padding-left: 18px; }
 #caja-admins { max-width: 760px; margin-top: 16px; }
 #form-admin { margin-top: 12px; }
+fieldset.direccion { border: 1px solid #e3e8ef; border-radius: 10px; padding: 10px 14px 4px; margin: 0; }
+fieldset.direccion legend { font-weight: 600; padding: 0 6px; }
+.dir-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 8px; }

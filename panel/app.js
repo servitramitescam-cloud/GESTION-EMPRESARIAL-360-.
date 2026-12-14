@@ -263,8 +263,51 @@ function pintarClientes() {
 $("#buscar-cliente").addEventListener("input", pintarClientes);
 $("#btn-nuevo-cliente").addEventListener("click", () => formCliente());
 
+// ---------------------------------------------------------------- dirección normalizada
+const TIPOS_VIA = ["Calle", "Carrera", "Avenida Calle", "Avenida Carrera", "Avenida", "Diagonal", "Transversal",
+  "Autopista", "Circular", "Kilómetro"];
+const LETRAS = ["", ..."ABCDEFGHIJ"];
+const BIS = ["", "Bis", ...["A", "B", "C", "D"].map((l) => "Bis " + l)];
+const CUADRANTES = ["", "Sur", "Este"];
+const COMPLEMENTOS = ["", "Local", "Oficina", "Apartamento", "Casa", "Bodega", "Interior", "Torre", "Bloque", "Piso",
+  "Manzana", "Lote", "Consultorio"];
+const CIUDADES = {
+  "Bogotá y Cundinamarca": ["Bogotá D.C.", "Cajicá", "Chía", "Cota", "Facatativá", "Funza", "Fusagasugá", "Gachancipá",
+    "Girardot", "La Calera", "Madrid", "Mosquera", "Sibaté", "Soacha", "Sopó", "Tabio", "Tenjo", "Tocancipá", "Zipaquirá"],
+  "Otras ciudades": ["Arauca", "Armenia", "Barranquilla", "Bello", "Bucaramanga", "Cali", "Cartagena", "Cúcuta",
+    "Envigado", "Florencia", "Floridablanca", "Ibagué", "Inírida", "Itagüí", "Leticia", "Manizales", "Medellín", "Mitú",
+    "Mocoa", "Montería", "Neiva", "Palmira", "Pasto", "Pereira", "Popayán", "Puerto Carreño", "Quibdó", "Riohacha",
+    "San Andrés", "San José del Guaviare", "Santa Marta", "Sincelejo", "Soledad", "Tunja", "Valledupar",
+    "Villavicencio", "Yopal"],
+};
+const opciones = (lista, actual, vacio = "—") =>
+  lista.map((v) => `<option value="${esc(v)}" ${v === (actual ?? "") ? "selected" : ""}>${v ? esc(v) : vacio}</option>`).join("");
+
+// Arma el texto estándar: "Calle 16 Sur # 18-33, Local 204"
+function armarDireccion(p) {
+  if (!p?.tipo_via || !p.numero || !p.cruce || !p.placa) return null;
+  const via = [p.tipo_via, p.numero + (p.letra || ""), p.bis, p.cuadrante].filter(Boolean).join(" ");
+  const cruce = `# ${p.cruce}${p.letra_cruce || ""}-${p.placa}${p.cuadrante_cruce ? " " + p.cuadrante_cruce : ""}`;
+  const comp = p.complemento && p.complemento_valor ? `, ${p.complemento} ${p.complemento_valor}` : "";
+  return `${via} ${cruce}${comp}`;
+}
+function partesDireccion(f) {
+  const v = (k) => (f.get(k) ?? "").toString().trim().toUpperCase();
+  const p = {
+    tipo_via: f.get("tipo_via") || "", numero: v("numero").replace(/\D/g, ""), letra: f.get("letra") || "",
+    bis: f.get("bis") || "", cuadrante: f.get("cuadrante") || "", cruce: v("cruce").replace(/\D/g, ""),
+    letra_cruce: f.get("letra_cruce") || "", placa: v("placa").replace(/\D/g, ""),
+    cuadrante_cruce: f.get("cuadrante_cruce") || "", complemento: f.get("complemento") || "",
+    complemento_valor: f.get("complemento") ? v("complemento_valor").replace(/\s+/g, " ") : "",
+  };
+  return p.tipo_via || p.numero || p.cruce || p.placa ? p : null;
+}
+const soloDigitos = (t) => String(t ?? "").replace(/\D/g, "");
+
 function formCliente(c = {}) {
   const docs = [["CC", "CC"], ["NIT", "NIT"], ["CE", "CE"], ["PPT", "PPT"], ["PAS", "Pasaporte"], ["OTRO", "Otro"]];
+  const p = c.direccion_partes ?? {};
+  const ciudadActual = c.ciudad === "Bogotá" || !c.ciudad ? "Bogotá D.C." : c.ciudad;
   abrirModal(c.id ? "Editar cliente" : "Nuevo cliente", `
     <div class="rejilla">
       <label class="ancho">Nombre o razón social *<input name="nombre" required value="${esc(c.nombre)}"></label>
@@ -273,11 +316,33 @@ function formCliente(c = {}) {
         `<option value="${t.id}" ${t.id === c.tipo_negocio_id ? "selected" : ""}>${esc(t.nombre)}</option>`).join("")}</select></label>
       <label>Tipo de documento<select name="tipo_documento">${docs.map(([k, t]) =>
         `<option value="${k}" ${(c.tipo_documento ?? "CC") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>Número de documento<input name="documento" value="${esc(c.documento)}"></label>
-      <label>Celular / WhatsApp<input name="telefono" inputmode="tel" value="${esc(c.telefono)}"></label>
+      <label>Número de documento (sin puntos)<input name="documento" inputmode="numeric" value="${esc(c.documento)}"></label>
+      <label>Celular / WhatsApp (10 dígitos)<input name="telefono" inputmode="tel" pattern="[0-9 ]{7,13}" value="${esc(c.telefono)}"></label>
       <label>Correo<input name="email" type="email" value="${esc(c.email)}"></label>
-      <label>Dirección<input name="direccion" value="${esc(c.direccion)}"></label>
-      <label>Ciudad<input name="ciudad" value="${esc(c.ciudad ?? "Bogotá")}"></label>
+      <fieldset class="ancho direccion">
+        <legend>Dirección</legend>
+        ${c.direccion && !c.direccion_partes ? `<p class="sutil">Dirección anterior: ${esc(c.direccion)}. Vuelva a ingresarla con las listas.</p>` : ""}
+        <div class="dir-fila">
+          <label>Tipo de vía<select name="tipo_via">${opciones(["", ...TIPOS_VIA], p.tipo_via, "Elegir…")}</select></label>
+          <label>Número<input name="numero" inputmode="numeric" maxlength="3" value="${esc(p.numero)}"></label>
+          <label>Letra<select name="letra">${opciones(LETRAS, p.letra)}</select></label>
+          <label>Bis<select name="bis">${opciones(BIS, p.bis)}</select></label>
+          <label>Sur / Este<select name="cuadrante">${opciones(CUADRANTES, p.cuadrante)}</select></label>
+        </div>
+        <div class="dir-fila">
+          <label># Número<input name="cruce" inputmode="numeric" maxlength="3" value="${esc(p.cruce)}"></label>
+          <label>Letra<select name="letra_cruce">${opciones(LETRAS, p.letra_cruce)}</select></label>
+          <label>Placa<input name="placa" inputmode="numeric" maxlength="3" value="${esc(p.placa)}"></label>
+          <label>Sur / Este<select name="cuadrante_cruce">${opciones(CUADRANTES, p.cuadrante_cruce)}</select></label>
+        </div>
+        <div class="dir-fila">
+          <label>Complemento<select name="complemento">${opciones(COMPLEMENTOS, p.complemento)}</select></label>
+          <label>Número o nombre<input name="complemento_valor" value="${esc(p.complemento_valor)}"></label>
+          <label>Ciudad<select name="ciudad">${Object.entries(CIUDADES).map(([g, l]) =>
+            `<optgroup label="${esc(g)}">${opciones(l, ciudadActual)}</optgroup>`).join("")}</select></label>
+        </div>
+        <p class="sutil">Quedará así: <b id="dir-vista">${esc(armarDireccion(p) ?? "—")}</b></p>
+      </fieldset>
       <label class="ancho">Notas<textarea name="notas">${esc(c.notas)}</textarea></label>
       <label class="check ancho"><input type="checkbox" name="recibir_avisos" ${c.recibir_avisos === false ? "" : "checked"}> Acepta recibir avisos de vencimiento por correo</label>
       <label class="check ancho"><input type="checkbox" name="activo" ${c.activo === false ? "" : "checked"}> Cliente activo</label>
@@ -285,19 +350,45 @@ function formCliente(c = {}) {
         `<li><b>${esc(servicio(s.servicio_id)?.nombre)}</b>${s.argumento ? " — " + esc(s.argumento) : ""}</li>`).join("")}</ul></div>` : "")(sugerenciasPara(c)) : ""}
     </div>`,
   async (f) => {
+    const partes = partesDireccion(f);
+    const direccion = armarDireccion(partes);
+    if (partes && !direccion) throw new Error("Complete la dirección: tipo de vía, número, # número y placa.");
     const fila = {
-      nombre: texto(f, "nombre"), tipo_documento: f.get("tipo_documento"), documento: texto(f, "documento"),
-      telefono: texto(f, "telefono"), email: texto(f, "email"), direccion: texto(f, "direccion"),
-      ciudad: texto(f, "ciudad"), notas: texto(f, "notas"), activo: f.get("activo") === "on",
+      nombre: (texto(f, "nombre") ?? "").replace(/\s+/g, " "), tipo_documento: f.get("tipo_documento"),
+      documento: f.get("tipo_documento") === "PAS" || f.get("tipo_documento") === "OTRO"
+        ? (texto(f, "documento") ?? "").toUpperCase().replace(/[\s.]/g, "") || null
+        : soloDigitos(f.get("documento")) || null,
+      telefono: soloDigitos(f.get("telefono")) || null, email: texto(f, "email")?.toLowerCase() ?? null,
+      direccion, direccion_partes: partes, ciudad: f.get("ciudad") || null,
+      notas: texto(f, "notas"), activo: f.get("activo") === "on",
       recibir_avisos: f.get("recibir_avisos") === "on",
       tipo_negocio_id: f.get("tipo_negocio_id") ? Number(f.get("tipo_negocio_id")) : null,
     };
+    // Evitar duplicados
+    const otros = datos.clientes.filter((x) => x.id !== c.id);
+    const mismoDoc = fila.documento && otros.find((x) => x.tipo_documento === fila.tipo_documento &&
+      (soloDigitos(x.documento) || String(x.documento ?? "").toUpperCase()) === fila.documento);
+    if (mismoDoc) throw new Error(`Ya existe un cliente con ese documento: ${mismoDoc.nombre}.`);
+    const avisos = [];
+    const choca = (campo, etiqueta, igual) => {
+      const x = fila[campo] && otros.find((o) => igual(o));
+      if (x) avisos.push(`${etiqueta} es el mismo de ${x.nombre}`);
+    };
+    choca("telefono", "El celular", (o) => soloDigitos(o.telefono) === fila.telefono);
+    choca("email", "El correo", (o) => (o.email ?? "").toLowerCase() === fila.email);
+    choca("direccion", "La dirección", (o) => normaliza(o.direccion) === normaliza(fila.direccion) && o.ciudad === fila.ciudad);
+    choca("nombre", "El nombre", (o) => normaliza(o.nombre) === normaliza(fila.nombre));
+    if (avisos.length && !confirm(avisos.join(".\n") + ".\n\n¿Seguro que es un cliente distinto?")) throw new Error("No se guardó: revise si el cliente ya existe.");
     const { error } = c.id
       ? await sb.from("clientes").update(fila).eq("id", c.id)
       : await sb.from("clientes").insert(fila);
     if (error) throw error;
     aviso("Cliente guardado");
   });
+  const form = $("#modal-form");
+  const vista = () => ($("#dir-vista").textContent = armarDireccion(partesDireccion(new FormData(form))) ?? "—");
+  form.querySelector(".direccion").addEventListener("input", vista);
+  form.querySelector(".direccion").addEventListener("change", vista);
 }
 
 // ---------------------------------------------------------------- trámites
@@ -631,7 +722,7 @@ $("#modal-form").addEventListener("submit", async (e) => {
   } catch (err) {
     console.error(err);
     $("#modal-error").textContent = err.code === "23505"
-      ? "Ya existe un registro con ese nombre o documento."
+      ? "Ya existe un registro con ese nombre o documento (no se permiten duplicados)."
       : err.code === "23503"
         ? "No se puede: hay trámites o servicios que dependen de este registro. Márquelo como inactivo."
         : "No se pudo guardar: " + err.message;
