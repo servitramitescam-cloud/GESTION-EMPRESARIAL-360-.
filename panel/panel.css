@@ -120,3 +120,5 @@ tr.inactivo td { opacity: .55; }
 .oferta { background: #eefaf5; border-radius: 10px; padding: 10px 14px; }
 .oferta b:first-child { color: #00795a; }
 .oferta ul { margin: 6px 0 0; padding-left: 18px; }
+#caja-admins { max-width: 760px; margin-top: 16px; }
+#form-admin { margin-top: 12px; }
