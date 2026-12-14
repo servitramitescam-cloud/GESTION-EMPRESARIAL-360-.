@@ -10,7 +10,7 @@ const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado:
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
 const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {},
-  tiposNegocio: [], sugerencias: [] };
+  tiposNegocio: [], sugerencias: [], admins: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -157,7 +157,7 @@ $("#btn-salir").addEventListener("click", () => sb.auth.signOut());
 // ---------------------------------------------------------------- datos
 async function recargar() {
   try {
-    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias] = await Promise.all([
+    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
       todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
       todo(() => sb.from("servicios").select("*").order("nombre")),
@@ -165,11 +165,12 @@ async function recargar() {
       todo(() => sb.from("v_vencimientos").select("*").order("fecha_vencimiento")),
       todo(() => sb.from("tipos_negocio").select("*").order("nombre")),
       todo(() => sb.from("sugerencias").select("*").order("id")),
+      todo(() => sb.from("administradores").select("*").order("email")),
     ]);
     const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
     Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
-      tiposNegocio, sugerencias });
+      tiposNegocio, sugerencias, admins });
   } catch (err) {
     console.error(err);
     aviso("No se pudieron cargar los datos: " + err.message);
@@ -180,6 +181,7 @@ async function recargar() {
   pintarCatalogo();
   pintarVentas();
   pintarAjustes();
+  pintarAdmins();
 }
 
 // ---------------------------------------------------------------- pestañas
@@ -549,12 +551,49 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
   await recargar();
 });
 
+// ---------------------------------------------------------------- administradores
+function pintarAdmins() {
+  const yo = (sesionActual || "").toLowerCase();
+  $("#tabla-admins").innerHTML = `
+    <table><thead><tr><th>Nombre</th><th>Correo</th><th></th></tr></thead><tbody>
+    ${datos.admins.map((a) => `<tr><td>${esc(a.nombre || "")}</td><td>${esc(a.email)}</td><td>${
+      a.email.toLowerCase() === yo ? '<span class="sutil">Tú</span>'
+        : `<button class="btn" data-quitar-admin="${esc(a.email)}">Quitar</button>`}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+$("#form-admin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const boton = e.target.querySelector("button");
+  boton.disabled = true;
+  const { data, error } = await sb.functions.invoke("invitar-admin", {
+    body: { email: f.get("email"), nombre: f.get("nombre"), redirectTo: location.origin + location.pathname },
+  });
+  boton.disabled = false;
+  let msg = error ? error.message : data?.error;
+  if (error?.context?.json) msg = (await error.context.json().catch(() => null))?.error || msg;
+  if (msg) return aviso("No se pudo invitar: " + msg);
+  aviso(data?.yaExistia
+    ? "Agregado. Esa persona ya tenía cuenta: que entre con «Olvidé mi contraseña»."
+    : "Invitación enviada a " + f.get("email"));
+  e.target.reset();
+  await recargar();
+});
+async function quitarAdmin(email) {
+  if (!confirm(`¿Quitar a ${email} de los administradores? Ya no podrá entrar al panel.`)) return;
+  const { error } = await sb.from("administradores").delete().eq("email", email);
+  if (error) return aviso("No se pudo quitar: " + error.message);
+  aviso("Administrador quitado");
+  await recargar();
+}
+
 // ---------------------------------------------------------------- botones de las tablas
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const id = (k) => Number(b.dataset[k]);
   const d = b.dataset;
+  if (d.quitarAdmin) quitarAdmin(d.quitarAdmin);
   if (d.ver) formTramite(datos.tramites.find((t) => t.id === id("ver")));
   if (d.editarCliente) formCliente(datos.clientes.find((c) => c.id === id("editarCliente")));
   if (d.tramitePara) formTramite({ cliente_id: id("tramitePara") });

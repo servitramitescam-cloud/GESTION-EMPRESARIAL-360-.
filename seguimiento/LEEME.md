@@ -99,3 +99,9 @@ Para ver los correos sin enviarlos: `DRY_RUN=1 DRY_RUN_DIR=previas node scripts/
   revisión diaria de los avisos lo mantiene activo.
 - **Datos personales**: se guardan nombres, documentos y teléfonos. Conviene publicar una
   política de tratamiento de datos (Ley 1581 de 2012).
+
+## Agregar administradores desde el panel
+
+En **Ajustes → Administradores** cualquier administrador puede invitar a otra persona (le llega un correo para crear su contraseña) o quitar a otro administrador (nunca a sí mismo). Todos los administradores ven la misma información.
+
+Esto usa la función `supabase/functions/invitar-admin/index.ts`, desplegada en Supabase → Edge Functions con el nombre `invitar-admin` (con "Verify JWT" activado). Usa las claves que Supabase ya le da a cada función; no hay que configurar secretos.

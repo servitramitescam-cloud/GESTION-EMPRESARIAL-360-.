@@ -318,6 +318,12 @@ drop policy if exists admins_lectura on public.administradores;
 create policy admins_lectura on public.administradores
   for select to authenticated using (public.es_admin());
 
+-- Un administrador puede quitar a otro (nunca a sí mismo, para no quedar sin acceso).
+drop policy if exists admins_quitar on public.administradores;
+create policy admins_quitar on public.administradores
+  for delete to authenticated
+  using (public.es_admin() and lower(email) <> lower(coalesce(auth.jwt() ->> 'email', '')));
+
 drop policy if exists lineas_admin on public.lineas;
 create policy lineas_admin on public.lineas
   for all to authenticated using (public.es_admin()) with check (public.es_admin());
@@ -355,6 +361,7 @@ grant select on public.administradores, public.alertas_enviadas, public.v_vencim
   public.v_sugerencias to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.es_admin() to authenticated;
+grant delete on public.administradores to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 revoke all on all tables in schema public from anon;
