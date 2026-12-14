@@ -171,7 +171,8 @@ create trigger tramites_vencimiento before insert or update on public.tramites
 
 -- Si cambia la fecha de vencimiento, se vuelve a avisar.
 create or replace function public.reiniciar_alertas()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql
+security definer set search_path = public as $$
 begin
   if new.fecha_vencimiento is distinct from old.fecha_vencimiento then
     delete from public.alertas_enviadas where tramite_id = new.id;
@@ -259,6 +260,21 @@ create policy ajustes_admin on public.ajustes
 drop policy if exists alertas_admin on public.alertas_enviadas;
 create policy alertas_admin on public.alertas_enviadas
   for select to authenticated using (public.es_admin());
+
+-- ---------------------------------------------------------------------
+-- 8b. Permisos de la API (los proyectos nuevos de Supabase ya no los dan
+--     solos). RLS sigue decidiendo qué filas ve cada usuario.
+-- ---------------------------------------------------------------------
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on
+  public.lineas, public.servicios, public.clientes, public.tramites, public.ajustes
+  to authenticated;
+grant select on public.administradores, public.alertas_enviadas, public.v_vencimientos to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.es_admin() to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+revoke all on all tables in schema public from anon;
 
 -- ---------------------------------------------------------------------
 -- 9. Catálogo de ejemplo (se reemplaza con el listado real de servicios;
