@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.servitramites.com/sitemap.xml
+Sitemap: https://www.servitramitescamaradecomercio.com/sitemap.xml
