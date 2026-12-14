@@ -539,7 +539,7 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
     avisar_clientes: f.get("avisar_clientes") === "on", correo_respuesta: texto(f, "correo_respuesta"),
     asunto_cliente: texto(f, "asunto_cliente"), mensaje_cliente: texto(f, "mensaje_cliente"),
     nombre_negocio: texto(f, "nombre_negocio"), whatsapp_negocio: texto(f, "whatsapp_negocio"),
-    direccion_negocio: texto(f, "direccion_negocio"), sitio_web: texto(f, "sitio_web"),
+    direccion_negocio: texto(f, "direccion_negocio"), sitio_web: texto(f, "sitio_web"), logo_url: texto(f, "logo_url"),
     vigencia_meses_defecto: Number(f.get("vigencia_meses_defecto")),
     dias_aviso_defecto: Number(f.get("dias_aviso_defecto")),
   };

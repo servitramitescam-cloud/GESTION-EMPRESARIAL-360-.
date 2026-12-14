@@ -157,6 +157,7 @@ alter table public.ajustes add column if not exists nombre_negocio    text not n
 alter table public.ajustes add column if not exists whatsapp_negocio  text default '3238593254';
 alter table public.ajustes add column if not exists direccion_negocio text default 'Calle 16 Sur # 18-33, Local 204, Bogotá';
 alter table public.ajustes add column if not exists sitio_web         text default 'https://www.servitramitescamaradecomercio.com';
+alter table public.ajustes add column if not exists logo_url          text default 'https://www.servitramitescamaradecomercio.com/images/logo-correo.png';
 
 -- Textos cálidos por defecto para el correo al cliente (solo si siguen los textos iniciales).
 alter table public.ajustes alter column asunto_cliente set default '{cliente}, te ayudamos a tener tu {servicio} al día';

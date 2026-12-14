@@ -9,6 +9,9 @@ const TEXTO = "#1f2937";
 const SUAVE = "#6b7280";
 const FONDO = "#f3f6fa";
 const FUENTE = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const LOGO_DEFECTO = "https://www.servitramitescamaradecomercio.com/images/logo-correo.png";
+const logo = (aj, tam) =>
+  `<img src="${esc(aj.logo_url || LOGO_DEFECTO)}" width="${tam}" height="${tam}" alt="${esc(aj.nombre_negocio || "Logo")}" style="display:block;width:${tam}px;height:${tam}px;border-radius:50%;border:3px solid #ffffff;background:#ffffff">`;
 
 export const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -84,7 +87,8 @@ export function correoCliente(v, aj) {
     : { color: "#9a6b00", fondo: "#fff6df", texto: v.dias_restantes <= 1 ? "Vence ya" : `Faltan ${v.dias_restantes} días` };
 
   const contenido = `
-<tr><td style="background:linear-gradient(135deg,${AZUL},${AZUL_OSCURO});background-color:${AZUL};padding:36px 32px 30px;text-align:center">
+<tr><td style="background:linear-gradient(135deg,${AZUL},${AZUL_OSCURO});background-color:${AZUL};padding:32px 32px 30px;text-align:center">
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px"><tr><td>${logo(aj, 96)}</td></tr></table>
   <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${DORADO};font-weight:700">${esc(negocio)}</div>
   <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:800;margin-top:10px">Hola, ${esc(primerNombre(v.cliente))} 👋</div>
   <div style="font-size:16px;color:#cfe0f3;margin-top:8px">Estamos pendientes de tu negocio, para que tú no tengas que estarlo.</div>
@@ -185,7 +189,10 @@ export function correoAdmin(nuevos, otros, sugerencias, aj, panelUrl) {
 
   const contenido = `
 <tr><td style="background:${AZUL};padding:28px 28px 24px">
-  <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${DORADO};font-weight:700">${esc(negocio)} · Agenda del día</div>
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="padding-right:14px;vertical-align:middle">${logo(aj, 56)}</td>
+    <td style="vertical-align:middle;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${DORADO};font-weight:700">${esc(negocio)}<br><span style="color:#cfe0f3;letter-spacing:.08em">Agenda del día</span></td>
+  </tr></table>
   <div style="font-size:24px;line-height:1.3;color:#ffffff;font-weight:800;margin-top:8px">¡Buenos días! ☀️ Hoy tienes ${n} cliente${n === 1 ? "" : "s"} para llamar</div>
   <div style="font-size:15px;color:#cfe0f3;margin-top:6px">Una llamada a tiempo es un cliente tranquilo, y muchas veces una venta más.</div>
 </td></tr>
