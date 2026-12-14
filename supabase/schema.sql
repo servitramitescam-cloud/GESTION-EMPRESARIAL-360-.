@@ -68,10 +68,12 @@ create table if not exists public.clientes (
   direccion       text,
   ciudad          text default 'Bogotá',
   notas           text,
+  recibir_avisos  boolean not null default true,  -- el cliente acepta recibir correos de aviso
   activo          boolean not null default true,
   creado_en       timestamptz not null default now(),
   actualizado_en  timestamptz not null default now()
 );
+alter table public.clientes add column if not exists recibir_avisos boolean not null default true;
 
 create unique index if not exists clientes_documento_unico
   on public.clientes (tipo_documento, documento)
@@ -108,6 +110,24 @@ create table if not exists public.alertas_enviadas (
   enviado_en  timestamptz not null default now(),
   unique (tramite_id, tipo_alerta)
 );
+
+-- ---------------------------------------------------------------------
+-- 5b. Ajustes generales (una sola fila), editables desde el panel
+-- ---------------------------------------------------------------------
+create table if not exists public.ajustes (
+  id                     integer primary key default 1 check (id = 1),
+  avisar_admins          boolean not null default true,
+  correos_admins         text,     -- separados por coma; vacío = todos los administradores
+  avisar_clientes        boolean not null default false,
+  correo_respuesta       text,     -- a dónde llegan las respuestas de los clientes
+  asunto_cliente         text not null default 'Recordatorio: {servicio} {cuando}',
+  mensaje_cliente        text not null default
+    'Hola {cliente}, le saludamos de Gestión Empresarial-360. Le recordamos que su {servicio} ({linea}) {cuando}. ¿Desea que le ayudemos con la renovación? Quedamos atentos.',
+  vigencia_meses_defecto integer not null default 12 check (vigencia_meses_defecto > 0),
+  dias_aviso_defecto     integer not null default 15 check (dias_aviso_defecto >= 0),
+  actualizado_en         timestamptz not null default now()
+);
+insert into public.ajustes (id) values (1) on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
 -- 6. Automatismos
@@ -178,6 +198,7 @@ select
   c.nombre             as cliente,
   c.telefono,
   c.email,
+  c.recibir_avisos,
   l.nombre             as linea,
   s.nombre             as servicio,
   s.dias_aviso,
@@ -209,6 +230,7 @@ alter table public.servicios        enable row level security;
 alter table public.clientes         enable row level security;
 alter table public.tramites         enable row level security;
 alter table public.alertas_enviadas enable row level security;
+alter table public.ajustes          enable row level security;
 
 drop policy if exists admins_lectura on public.administradores;
 create policy admins_lectura on public.administradores
@@ -228,6 +250,10 @@ create policy clientes_admin on public.clientes
 
 drop policy if exists tramites_admin on public.tramites;
 create policy tramites_admin on public.tramites
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+drop policy if exists ajustes_admin on public.ajustes;
+create policy ajustes_admin on public.ajustes
   for all to authenticated using (public.es_admin()) with check (public.es_admin());
 
 drop policy if exists alertas_admin on public.alertas_enviadas;

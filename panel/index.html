@@ -16,7 +16,15 @@
       <label>Correo <input type="email" name="email" required autocomplete="username"></label>
       <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
       <button type="submit" class="btn primario">Entrar</button>
+      <button type="button" id="btn-olvide" class="btn enlace">Olvidé mi contraseña</button>
       <p id="login-error" class="error" role="alert"></p>
+    </form>
+    <form id="form-clave" class="tarjeta login-caja" hidden>
+      <h1>Nueva contraseña</h1>
+      <label>Contraseña nueva (mínimo 8 caracteres)
+        <input type="password" name="clave" required minlength="8" autocomplete="new-password"></label>
+      <button type="submit" class="btn primario">Guardar contraseña</button>
+      <p id="clave-error" class="error" role="alert"></p>
     </form>
   </section>
 
@@ -29,6 +37,7 @@
         <button class="pestana" data-vista="clientes">Clientes</button>
         <button class="pestana" data-vista="tramites">Trámites</button>
         <button class="pestana" data-vista="catalogo">Catálogo</button>
+        <button class="pestana" data-vista="ajustes">Ajustes</button>
       </nav>
       <span class="usuario"><span id="usuario-email"></span>
         <button id="btn-salir" class="btn enlace">Salir</button></span>
@@ -87,6 +96,32 @@
           <button id="btn-nuevo-servicio" class="btn primario">+ Nuevo servicio</button>
         </div>
         <div class="tabla-envoltura"><table id="tabla-catalogo"></table></div>
+      </section>
+      <!-- Ajustes -->
+      <section id="vista-ajustes" class="vista" hidden>
+        <form id="form-ajustes" class="tarjeta">
+          <h2>Avisos por correo</h2>
+          <p class="sutil">El sistema revisa los vencimientos todos los días a las 7:00 a. m. Los días de aviso de cada servicio se cambian en la pestaña Catálogo.</p>
+          <div class="rejilla">
+            <label class="check ancho"><input type="checkbox" name="avisar_admins"> Enviar resumen a los administradores</label>
+            <label class="ancho">Correos que reciben el resumen (separados por coma; vacío = todos los administradores)
+              <input name="correos_admins" placeholder="admin@ejemplo.com, otro@ejemplo.com"></label>
+            <label class="check ancho"><input type="checkbox" name="avisar_clientes"> Enviar también un correo a cada cliente
+              (solo a los que tienen correo y aceptaron recibir avisos)</label>
+            <label class="ancho">Correo para respuestas de los clientes
+              <input name="correo_respuesta" type="email" placeholder="contacto@ejemplo.com"></label>
+            <label class="ancho">Asunto del correo al cliente<input name="asunto_cliente" required></label>
+            <label class="ancho">Mensaje al cliente (también se usa en el botón de WhatsApp)
+              <textarea name="mensaje_cliente" required rows="4"></textarea>
+              <small>Puede usar: {cliente}, {servicio}, {linea}, {fecha}, {dias}, {cuando}</small></label>
+          </div>
+          <h2>Valores por defecto para servicios nuevos</h2>
+          <div class="rejilla">
+            <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses_defecto" required></label>
+            <label>Avisar (días antes)<input type="number" min="0" name="dias_aviso_defecto" required></label>
+          </div>
+          <div class="acciones"><button type="submit" class="btn primario">Guardar ajustes</button></div>
+        </form>
       </section>
     </main>
   </div>

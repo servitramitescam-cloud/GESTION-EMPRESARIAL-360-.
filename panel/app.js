@@ -1,13 +1,15 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
 
+// Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
+const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (sel) => document.querySelector(sel);
 
 const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado: "Cancelado" };
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
-const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [] };
+const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {} };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -43,15 +45,20 @@ function telefonoWa(tel) {
   if (d.length === 10 && d.startsWith("3")) d = "57" + d; // celular colombiano
   return d.length >= 11 ? d : null;
 }
-function enlaceWhatsApp(v) {
-  const num = telefonoWa(v.telefono);
-  if (!num) return "";
+// Reemplaza {cliente}, {servicio}, {linea}, {fecha}, {dias} y {cuando} en un mensaje.
+function llenarPlantilla(plantilla, v) {
   const cuando = v.dias_restantes < 0 ? `venció el ${fecha(v.fecha_vencimiento)}`
     : v.dias_restantes === 0 ? "vence hoy"
     : `vence el ${fecha(v.fecha_vencimiento)} (en ${v.dias_restantes} días)`;
-  const msg = `Hola ${v.cliente}, le saludamos de ${NEGOCIO.nombre}. ` +
-    `Le recordamos que su ${v.servicio} (${v.linea}) ${cuando}. ` +
-    `¿Desea que le ayudemos con la renovación? Quedamos atentos.`;
+  const valores = { cliente: v.cliente, servicio: v.servicio, linea: v.linea,
+    fecha: fecha(v.fecha_vencimiento), dias: v.dias_restantes, cuando };
+  return plantilla.replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
+}
+function enlaceWhatsApp(v) {
+  const num = telefonoWa(v.telefono);
+  if (!num) return "";
+  const msg = llenarPlantilla(datos.ajustes.mensaje_cliente ||
+    `Hola {cliente}, le saludamos de ${NEGOCIO.nombre}. Le recordamos que su {servicio} ({linea}) {cuando}.`, v);
   return `<a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
 }
 
@@ -98,9 +105,33 @@ async function mostrar(session) {
   $("#vista-app").hidden = !session;
   if (session) {
     $("#usuario-email").textContent = email;
+    if (vieneDeEnlace) {
+      $("#vista-app").hidden = true;
+      $("#vista-login").hidden = false;
+      $("#form-login").hidden = true;
+      $("#form-clave").hidden = false;
+      return;
+    }
     await recargar();
   }
 }
+
+$("#btn-olvide").addEventListener("click", async () => {
+  const email = $("#form-login").email.value.trim();
+  if (!email) return ($("#login-error").textContent = "Escriba su correo y vuelva a pulsar «Olvidé mi contraseña».");
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $("#login-error").textContent = error
+    ? "No se pudo enviar el correo: " + error.message
+    : "Si el correo es de un administrador, le llegará un enlace para crear una contraseña nueva.";
+});
+
+$("#form-clave").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: e.target.clave.value });
+  if (error) return ($("#clave-error").textContent = "No se pudo guardar: " + error.message);
+  history.replaceState(null, "", location.pathname);
+  location.reload();
+});
 
 $("#form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -121,7 +152,9 @@ async function recargar() {
       todo(() => sb.from("tramites").select("*").order("creado_en", { ascending: false })),
       todo(() => sb.from("v_vencimientos").select("*").order("fecha_vencimiento")),
     ]);
-    Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos });
+    const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
+    if (error) throw error;
+    Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {} });
   } catch (err) {
     console.error(err);
     aviso("No se pudieron cargar los datos: " + err.message);
@@ -130,6 +163,7 @@ async function recargar() {
   pintarClientes();
   pintarTramites();
   pintarCatalogo();
+  pintarAjustes();
 }
 
 // ---------------------------------------------------------------- pestañas
@@ -223,6 +257,7 @@ function formCliente(c = {}) {
       <label>Dirección<input name="direccion" value="${esc(c.direccion)}"></label>
       <label>Ciudad<input name="ciudad" value="${esc(c.ciudad ?? "Bogotá")}"></label>
       <label class="ancho">Notas<textarea name="notas">${esc(c.notas)}</textarea></label>
+      <label class="check ancho"><input type="checkbox" name="recibir_avisos" ${c.recibir_avisos === false ? "" : "checked"}> Acepta recibir avisos de vencimiento por correo</label>
       <label class="check ancho"><input type="checkbox" name="activo" ${c.activo === false ? "" : "checked"}> Cliente activo</label>
     </div>`,
   async (f) => {
@@ -230,6 +265,7 @@ function formCliente(c = {}) {
       nombre: texto(f, "nombre"), tipo_documento: f.get("tipo_documento"), documento: texto(f, "documento"),
       telefono: texto(f, "telefono"), email: texto(f, "email"), direccion: texto(f, "direccion"),
       ciudad: texto(f, "ciudad"), notas: texto(f, "notas"), activo: f.get("activo") === "on",
+      recibir_avisos: f.get("recibir_avisos") === "on",
     };
     const { error } = c.id
       ? await sb.from("clientes").update(fila).eq("id", c.id)
@@ -369,9 +405,9 @@ function formServicio(s = {}) {
       <label class="ancho">Línea *<select name="linea_id" required>${datos.lineas.map((l) =>
         `<option value="${l.id}" ${l.id === s.linea_id ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select></label>
       <label class="ancho">Nombre del servicio *<input name="nombre" required placeholder="Ej.: Trámite de matrícula" value="${esc(s.nombre)}"></label>
-      <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses" value="${esc(noVence ? "" : s.vigencia_meses ?? 12)}">
+      <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses" value="${esc(noVence ? "" : s.vigencia_meses ?? datos.ajustes.vigencia_meses_defecto ?? 12)}">
         <small>12 = un año.</small></label>
-      <label>Avisar por correo (días antes)<input type="number" min="0" name="dias_aviso" value="${esc(s.dias_aviso ?? 15)}"></label>
+      <label>Avisar por correo (días antes)<input type="number" min="0" name="dias_aviso" value="${esc(s.dias_aviso ?? datos.ajustes.dias_aviso_defecto ?? 15)}"></label>
       <label class="check"><input type="checkbox" name="no_vence" ${noVence ? "checked" : ""}> El documento no vence</label>
       <label class="check"><input type="checkbox" name="activo" ${s.activo === false ? "" : "checked"}> Activo</label>
     </div>`,
@@ -383,7 +419,7 @@ function formServicio(s = {}) {
     const fila = {
       linea_id: Number(f.get("linea_id")), nombre: texto(f, "nombre"),
       vigencia_meses: sinVencimiento ? null : Number(f.get("vigencia_meses")),
-      dias_aviso: Number(f.get("dias_aviso") || 15), activo: f.get("activo") === "on",
+      dias_aviso: f.get("dias_aviso") === "" ? (datos.ajustes.dias_aviso_defecto ?? 15) : Number(f.get("dias_aviso")), activo: f.get("activo") === "on",
     };
     const { error } = s.id
       ? await sb.from("servicios").update(fila).eq("id", s.id)
@@ -392,6 +428,32 @@ function formServicio(s = {}) {
     aviso("Servicio guardado");
   });
 }
+
+// ---------------------------------------------------------------- ajustes
+function pintarAjustes() {
+  const f = $("#form-ajustes");
+  const a = datos.ajustes;
+  for (const el of f.elements) {
+    if (!el.name || !(el.name in a)) continue;
+    if (el.type === "checkbox") el.checked = !!a[el.name];
+    else el.value = a[el.name] ?? "";
+  }
+}
+$("#form-ajustes").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const fila = {
+    avisar_admins: f.get("avisar_admins") === "on", correos_admins: texto(f, "correos_admins"),
+    avisar_clientes: f.get("avisar_clientes") === "on", correo_respuesta: texto(f, "correo_respuesta"),
+    asunto_cliente: texto(f, "asunto_cliente"), mensaje_cliente: texto(f, "mensaje_cliente"),
+    vigencia_meses_defecto: Number(f.get("vigencia_meses_defecto")),
+    dias_aviso_defecto: Number(f.get("dias_aviso_defecto")),
+  };
+  const { error } = await sb.from("ajustes").upsert({ id: 1, ...fila });
+  if (error) return aviso("No se pudieron guardar los ajustes: " + error.message);
+  aviso("Ajustes guardados");
+  await recargar();
+});
 
 // ---------------------------------------------------------------- botones de las tablas
 document.addEventListener("click", (e) => {
