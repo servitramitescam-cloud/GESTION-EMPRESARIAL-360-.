@@ -4,15 +4,10 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (sel) => document.querySelector(sel);
 
-const ESTADOS = {
-  pendiente: "Pendiente", en_proceso: "En proceso", radicado: "Radicado",
-  aprobado: "Aprobado", rechazado: "Rechazado", cancelado: "Cancelado",
-};
-const SEMAFORO = {
-  vencido: "Vencido", vence_hoy: "Vence hoy", por_vencer: "Por vencer", al_dia: "Al día",
-};
+const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado: "Cancelado" };
+const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
-const datos = { clientes: [], tipos: [], tramites: [], vencimientos: [] };
+const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -24,20 +19,25 @@ function fecha(iso) {
   const [a, m, d] = iso.slice(0, 10).split("-");
   return `${d}/${m}/${a}`;
 }
-function dinero(n) {
-  if (n == null || n === "") return "";
-  return Number(n).toLocaleString("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
-}
 function aviso(texto) {
   const el = $("#aviso");
   el.textContent = texto;
   el.hidden = false;
   clearTimeout(aviso.t);
-  aviso.t = setTimeout(() => (el.hidden = true), 3000);
+  aviso.t = setTimeout(() => (el.hidden = true), 3500);
 }
 function normaliza(t) {
   return String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
+const texto = (f, k) => (f.get(k) ?? "").trim() || null;
+const linea = (id) => datos.lineas.find((l) => l.id === id);
+const servicio = (id) => datos.servicios.find((s) => s.id === id);
+const nombreServicio = (id) => {
+  const s = servicio(id);
+  return s ? `${linea(s.linea_id)?.nombre ?? ""} · ${s.nombre}` : "";
+};
+const vigenciaTexto = (m) => (m == null ? "No vence" : m % 12 === 0 ? `${m / 12} año${m > 12 ? "s" : ""}` : `${m} meses`);
+
 function telefonoWa(tel) {
   let d = String(tel ?? "").replace(/\D/g, "");
   if (d.length === 10 && d.startsWith("3")) d = "57" + d; // celular colombiano
@@ -46,15 +46,13 @@ function telefonoWa(tel) {
 function enlaceWhatsApp(v) {
   const num = telefonoWa(v.telefono);
   if (!num) return "";
-  const cuando = v.dias_restantes < 0
-    ? `venció el ${fecha(v.fecha_vencimiento)}`
+  const cuando = v.dias_restantes < 0 ? `venció el ${fecha(v.fecha_vencimiento)}`
     : v.dias_restantes === 0 ? "vence hoy"
     : `vence el ${fecha(v.fecha_vencimiento)} (en ${v.dias_restantes} días)`;
-  const quien = v.establecimiento ? `${v.cliente} (${v.establecimiento})` : v.cliente;
-  const texto = `Hola ${quien}, le saludamos de ${NEGOCIO.nombre}. ` +
-    `Le recordamos que su trámite "${v.tipo}" ${cuando}. ` +
+  const msg = `Hola ${v.cliente}, le saludamos de ${NEGOCIO.nombre}. ` +
+    `Le recordamos que su ${v.servicio} (${v.linea}) ${cuando}. ` +
     `¿Desea que le ayudemos con la renovación? Quedamos atentos.`;
-  return `<a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(texto)}">WhatsApp</a>`;
+  return `<a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
 }
 
 // Supabase devuelve como máximo 1000 filas por consulta: se pide por páginas.
@@ -85,6 +83,17 @@ async function mostrar(session) {
   const email = session?.user?.email ?? null;
   if (email === sesionActual) return;
   sesionActual = email;
+  if (session) {
+    // Solo administradores: si el correo no está en la tabla, se cierra la sesión.
+    const { data: esAdmin, error } = await sb.rpc("es_admin");
+    if (error || !esAdmin) {
+      await sb.auth.signOut();
+      $("#vista-app").hidden = true;
+      $("#vista-login").hidden = false;
+      $("#login-error").textContent = "Este usuario no es administrador.";
+      return;
+    }
+  }
   $("#vista-login").hidden = !!session;
   $("#vista-app").hidden = !session;
   if (session) {
@@ -105,17 +114,14 @@ $("#btn-salir").addEventListener("click", () => sb.auth.signOut());
 // ---------------------------------------------------------------- datos
 async function recargar() {
   try {
-    const [clientes, tipos, tramites, vencimientos] = await Promise.all([
+    const [clientes, lineas, servicios, tramites, vencimientos] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
-      todo(() => sb.from("tipos_tramite").select("*").order("categoria").order("nombre")),
-      todo(() => sb.from("tramites").select("*, clientes(nombre, establecimiento), tipos_tramite(nombre)")
-        .order("creado_en", { ascending: false })),
+      todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
+      todo(() => sb.from("servicios").select("*").order("nombre")),
+      todo(() => sb.from("tramites").select("*").order("creado_en", { ascending: false })),
       todo(() => sb.from("v_vencimientos").select("*").order("fecha_vencimiento")),
     ]);
-    Object.assign(datos, { clientes, tipos, tramites, vencimientos });
-    if (!tipos.length) {
-      aviso("Su usuario no está en la tabla 'equipo' o el esquema no está instalado.");
-    }
+    Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos });
   } catch (err) {
     console.error(err);
     aviso("No se pudieron cargar los datos: " + err.message);
@@ -123,6 +129,7 @@ async function recargar() {
   pintarResumen();
   pintarClientes();
   pintarTramites();
+  pintarCatalogo();
 }
 
 // ---------------------------------------------------------------- pestañas
@@ -141,20 +148,19 @@ function vencimientosFiltrados() {
 function pintarResumen() {
   const cuenta = (s) => datos.vencimientos.filter((v) => v.semaforo === s).length;
   $("#kpi-vencidos").textContent = cuenta("vencido");
-  $("#kpi-hoy").textContent = cuenta("vence_hoy");
   $("#kpi-proximos").textContent = cuenta("por_vencer");
   $("#kpi-aldia").textContent = cuenta("al_dia");
 
   const filas = vencimientosFiltrados();
   $("#tabla-vencimientos").innerHTML = `
-    <thead><tr><th>Estado</th><th>Vence</th><th>Días</th><th>Cliente</th><th>Trámite</th><th>Teléfono</th><th></th></tr></thead>
+    <thead><tr><th>Estado</th><th>Vence</th><th>Días</th><th>Cliente</th><th>Servicio</th><th>Teléfono</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((v) => `
       <tr>
         <td><span class="chip ${v.semaforo}">${SEMAFORO[v.semaforo]}</span></td>
         <td>${fecha(v.fecha_vencimiento)}</td>
         <td>${v.dias_restantes}</td>
-        <td>${esc(v.cliente)}${v.establecimiento ? `<br><small class="sutil">${esc(v.establecimiento)}</small>` : ""}</td>
-        <td>${esc(v.tipo)}</td>
+        <td>${esc(v.cliente)}</td>
+        <td>${esc(v.servicio)}<br><small class="sutil">${esc(v.linea)}${v.referencia ? " · " + esc(v.referencia) : ""}</small></td>
         <td>${esc(v.telefono)}</td>
         <td><div class="acciones-fila">
           ${enlaceWhatsApp(v)}
@@ -167,10 +173,10 @@ function pintarResumen() {
 $("#filtro-semaforo").addEventListener("change", pintarResumen);
 
 $("#btn-csv").addEventListener("click", () => {
-  const cab = ["Estado", "Vence", "Días", "Cliente", "Establecimiento", "Trámite", "Teléfono", "Correo"];
+  const cab = ["Estado", "Vence", "Días", "Cliente", "Línea", "Servicio", "Referencia", "Teléfono", "Correo"];
   const csv = [cab, ...vencimientosFiltrados().map((v) => [
     SEMAFORO[v.semaforo], fecha(v.fecha_vencimiento), v.dias_restantes, v.cliente,
-    v.establecimiento, v.tipo, v.telefono, v.email,
+    v.linea, v.servicio, v.referencia, v.telefono, v.email,
   ])].map((f) => f.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
@@ -182,37 +188,35 @@ $("#btn-csv").addEventListener("click", () => {
 function pintarClientes() {
   const q = normaliza($("#buscar-cliente").value);
   const filas = datos.clientes.filter((c) => !q ||
-    normaliza([c.nombre, c.documento, c.establecimiento, c.telefono, c.email].join(" ")).includes(q));
+    normaliza([c.nombre, c.documento, c.telefono, c.email].join(" ")).includes(q));
   const nTram = (id) => datos.tramites.filter((t) => t.cliente_id === id).length;
   $("#tabla-clientes").innerHTML = `
-    <thead><tr><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Trámites</th><th></th></tr></thead>
+    <thead><tr><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Trámites</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((c) => `
-      <tr>
-        <td>${esc(c.nombre)}${c.establecimiento ? `<br><small class="sutil">${esc(c.establecimiento)}</small>` : ""}
-          ${c.activo ? "" : ` <span class="chip estado">Inactivo</span>`}</td>
+      <tr class="${c.activo ? "" : "inactivo"}">
+        <td>${esc(c.nombre)}</td>
         <td>${esc(c.tipo_documento)} ${esc(c.documento)}</td>
         <td>${esc(c.telefono)}</td>
         <td>${esc(c.email)}</td>
+        <td>${esc([c.direccion, c.ciudad].filter(Boolean).join(", "))}</td>
         <td>${nTram(c.id)}</td>
         <td><div class="acciones-fila">
           <button class="btn mini" data-editar-cliente="${c.id}">Editar</button>
           <button class="btn mini" data-tramite-para="${c.id}">+ Trámite</button>
         </div></td>
-      </tr>`).join("") : `<tr><td colspan="6" class="vacio">Aún no hay clientes.</td></tr>`}
+      </tr>`).join("") : `<tr><td colspan="7" class="vacio">Aún no hay clientes.</td></tr>`}
     </tbody>`;
 }
 $("#buscar-cliente").addEventListener("input", pintarClientes);
 $("#btn-nuevo-cliente").addEventListener("click", () => formCliente());
 
 function formCliente(c = {}) {
-  const sel = (v, op) => op.map(([k, t]) => `<option value="${k}" ${v === k ? "selected" : ""}>${t}</option>`).join("");
+  const docs = [["CC", "CC"], ["NIT", "NIT"], ["CE", "CE"], ["PPT", "PPT"], ["PAS", "Pasaporte"], ["OTRO", "Otro"]];
   abrirModal(c.id ? "Editar cliente" : "Nuevo cliente", `
     <div class="rejilla">
       <label class="ancho">Nombre o razón social *<input name="nombre" required value="${esc(c.nombre)}"></label>
-      <label>Tipo de persona<select name="tipo_persona">${sel(c.tipo_persona ?? "natural", [["natural", "Natural"], ["juridica", "Jurídica"]])}</select></label>
-      <label>Nombre del negocio<input name="establecimiento" value="${esc(c.establecimiento)}"></label>
-      <label>Tipo de documento<select name="tipo_documento">${sel(c.tipo_documento ?? "CC",
-        [["CC", "CC"], ["NIT", "NIT"], ["CE", "CE"], ["PAS", "Pasaporte"], ["TI", "TI"], ["OTRO", "Otro"]])}</select></label>
+      <label>Tipo de documento<select name="tipo_documento">${docs.map(([k, t]) =>
+        `<option value="${k}" ${(c.tipo_documento ?? "CC") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Número de documento<input name="documento" value="${esc(c.documento)}"></label>
       <label>Celular / WhatsApp<input name="telefono" inputmode="tel" value="${esc(c.telefono)}"></label>
       <label>Correo<input name="email" type="email" value="${esc(c.email)}"></label>
@@ -223,12 +227,9 @@ function formCliente(c = {}) {
     </div>`,
   async (f) => {
     const fila = {
-      nombre: f.get("nombre").trim(), tipo_persona: f.get("tipo_persona"),
-      establecimiento: f.get("establecimiento").trim() || null,
-      tipo_documento: f.get("tipo_documento"), documento: f.get("documento").trim() || null,
-      telefono: f.get("telefono").trim() || null, email: f.get("email").trim() || null,
-      direccion: f.get("direccion").trim() || null, ciudad: f.get("ciudad").trim() || null,
-      notas: f.get("notas").trim() || null, activo: f.get("activo") === "on",
+      nombre: texto(f, "nombre"), tipo_documento: f.get("tipo_documento"), documento: texto(f, "documento"),
+      telefono: texto(f, "telefono"), email: texto(f, "email"), direccion: texto(f, "direccion"),
+      ciudad: texto(f, "ciudad"), notas: texto(f, "notas"), activo: f.get("activo") === "on",
     };
     const { error } = c.id
       ? await sb.from("clientes").update(fila).eq("id", c.id)
@@ -242,104 +243,173 @@ function formCliente(c = {}) {
 function pintarTramites() {
   const q = normaliza($("#buscar-tramite").value);
   const est = $("#filtro-estado").value;
+  const cli = (id) => datos.clientes.find((c) => c.id === id)?.nombre ?? "";
   const filas = datos.tramites.filter((t) => (!est || t.estado === est) && (!q ||
-    normaliza([t.clientes?.nombre, t.clientes?.establecimiento, t.tipos_tramite?.nombre, t.numero_radicado].join(" ")).includes(q)));
+    normaliza([cli(t.cliente_id), nombreServicio(t.servicio_id), t.referencia].join(" ")).includes(q)));
   $("#tabla-tramites").innerHTML = `
-    <thead><tr><th>Cliente</th><th>Trámite</th><th>Estado</th><th>Solicitado</th><th>Vence</th><th>Valor</th><th></th></tr></thead>
+    <thead><tr><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Expedición</th><th>Vence</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((t) => `
       <tr>
-        <td>${esc(t.clientes?.nombre)}</td>
-        <td>${esc(t.tipos_tramite?.nombre)}${t.numero_radicado ? `<br><small class="sutil">Rad. ${esc(t.numero_radicado)}</small>` : ""}
+        <td>${esc(cli(t.cliente_id))}</td>
+        <td>${esc(nombreServicio(t.servicio_id))}${t.referencia ? `<br><small class="sutil">${esc(t.referencia)}</small>` : ""}
           ${t.renovado_por ? ` <span class="chip estado">Renovado</span>` : ""}</td>
         <td><span class="chip estado">${ESTADOS[t.estado]}</span></td>
-        <td>${fecha(t.fecha_solicitud)}</td>
+        <td>${fecha(t.fecha_expedicion)}</td>
         <td>${fecha(t.fecha_vencimiento)}</td>
-        <td>${dinero(t.valor_cobrado)}${t.valor_cobrado != null ? (t.pagado ? " ✓" : " <small class=\"sutil\">(debe)</small>") : ""}</td>
         <td><button class="btn mini" data-ver="${t.id}">Ver</button></td>
-      </tr>`).join("") : `<tr><td colspan="7" class="vacio">Aún no hay trámites.</td></tr>`}
+      </tr>`).join("") : `<tr><td colspan="6" class="vacio">Aún no hay trámites.</td></tr>`}
     </tbody>`;
 }
 $("#buscar-tramite").addEventListener("input", pintarTramites);
 $("#filtro-estado").addEventListener("change", pintarTramites);
 $("#btn-nuevo-tramite").addEventListener("click", () => formTramite());
 
-async function formTramite(t = {}, { renuevaA = null } = {}) {
-  if (!datos.clientes.length) return aviso("Primero cree un cliente.");
-  const opCli = datos.clientes.filter((c) => c.activo || c.id === t.cliente_id).map((c) =>
-    `<option value="${c.id}" ${c.id === t.cliente_id ? "selected" : ""}>${esc(c.nombre)}${c.establecimiento ? " · " + esc(c.establecimiento) : ""}</option>`).join("");
-  const opTipo = datos.tipos.filter((x) => x.activo || x.id === t.tipo_id).map((x) =>
-    `<option value="${x.id}" ${x.id === t.tipo_id ? "selected" : ""}>${esc(x.categoria)} · ${esc(x.nombre)}</option>`).join("");
-  const opEst = Object.entries(ESTADOS).map(([k, v]) =>
-    `<option value="${k}" ${k === (t.estado ?? "pendiente") ? "selected" : ""}>${v}</option>`).join("");
+// Lista de servicios agrupada por línea
+function opcionesServicio(seleccionado) {
+  return datos.lineas.map((l) => {
+    const ops = datos.servicios.filter((s) => s.linea_id === l.id && (s.activo || s.id === seleccionado));
+    if (!ops.length || (!l.activo && !ops.some((s) => s.id === seleccionado))) return "";
+    return `<optgroup label="${esc(l.nombre)}">${ops.map((s) =>
+      `<option value="${s.id}" ${s.id === seleccionado ? "selected" : ""}>${esc(s.nombre)} (${vigenciaTexto(s.vigencia_meses)})</option>`).join("")}</optgroup>`;
+  }).join("");
+}
 
-  let bitacora = "";
-  if (t.id) {
-    const { data } = await sb.from("seguimientos").select("*").eq("tramite_id", t.id).order("creado_en", { ascending: false });
-    bitacora = `<div class="ancho"><strong>Seguimiento</strong>
-      <ul class="bitacora">${(data ?? []).map((s) => `<li>${esc(s.nota)}<small>${new Date(s.creado_en).toLocaleString("es-CO")} · ${esc(s.autor)}</small></li>`).join("") || `<li class="sutil">Sin notas todavía.</li>`}</ul></div>`;
-  }
+function formTramite(t = {}, { renuevaA = null } = {}) {
+  if (!datos.clientes.length) return aviso("Primero cree un cliente.");
+  if (!datos.servicios.length) return aviso("Primero cree un servicio en la pestaña Catálogo.");
+  const opCli = datos.clientes.filter((c) => c.activo || c.id === t.cliente_id).map((c) =>
+    `<option value="${c.id}" ${c.id === t.cliente_id ? "selected" : ""}>${esc(c.nombre)}${c.documento ? " · " + esc(c.documento) : ""}</option>`).join("");
+  const opEst = Object.entries(ESTADOS).map(([k, v]) =>
+    `<option value="${k}" ${k === (t.estado ?? "en_proceso") ? "selected" : ""}>${v}</option>`).join("");
 
   abrirModal(renuevaA ? "Renovar trámite" : t.id ? "Trámite" : "Nuevo trámite", `
     <div class="rejilla">
       <label class="ancho">Cliente *<select name="cliente_id" required>${opCli}</select></label>
-      <label class="ancho">Tipo de trámite *<select name="tipo_id" required>${opTipo}</select></label>
+      <label class="ancho">Línea y servicio *<select name="servicio_id" required>${opcionesServicio(t.servicio_id)}</select></label>
       <label>Estado<select name="estado">${opEst}</select></label>
-      <label>Entidad<input name="entidad" placeholder="CCB, DIAN, Secretaría…" value="${esc(t.entidad)}"></label>
-      <label>N.º de radicado<input name="numero_radicado" value="${esc(t.numero_radicado)}"></label>
-      <label>Fecha de solicitud<input type="date" name="fecha_solicitud" value="${esc(t.fecha_solicitud ?? new Date().toLocaleDateString("en-CA"))}"></label>
+      <label>Referencia<input name="referencia" placeholder="Placa, radicado, matrícula…" value="${esc(t.referencia)}"></label>
       <label>Fecha de expedición<input type="date" name="fecha_expedicion" value="${esc(t.fecha_expedicion)}"></label>
       <label>Fecha de vencimiento<input type="date" name="fecha_vencimiento" value="${esc(t.fecha_vencimiento)}">
-        <small>Si la deja vacía, se calcula con la vigencia del tipo de trámite.</small></label>
-      <label>Valor cobrado (COP)<input type="number" min="0" step="1000" name="valor_cobrado" value="${esc(t.valor_cobrado)}"></label>
-      <label class="check"><input type="checkbox" name="pagado" ${t.pagado ? "checked" : ""}> Pagado</label>
+        <small>Si la deja vacía, se calcula con la vigencia del servicio.</small></label>
       <label class="ancho">Notas<textarea name="notas">${esc(t.notas)}</textarea></label>
-      ${bitacora}
-      ${t.id ? `<label class="ancho">Agregar nota de seguimiento<textarea name="nueva_nota" placeholder="Ej.: Se llamó al cliente, envía documentos el lunes"></textarea></label>` : ""}
     </div>`,
   async (f) => {
     const fila = {
-      cliente_id: Number(f.get("cliente_id")), tipo_id: Number(f.get("tipo_id")),
-      estado: f.get("estado"), entidad: f.get("entidad").trim() || null,
-      numero_radicado: f.get("numero_radicado").trim() || null,
-      fecha_solicitud: f.get("fecha_solicitud") || undefined,
+      cliente_id: Number(f.get("cliente_id")), servicio_id: Number(f.get("servicio_id")),
+      estado: f.get("estado"), referencia: texto(f, "referencia"),
       fecha_expedicion: f.get("fecha_expedicion") || null,
       fecha_vencimiento: f.get("fecha_vencimiento") || null,
-      valor_cobrado: f.get("valor_cobrado") === "" ? null : Number(f.get("valor_cobrado")),
-      pagado: f.get("pagado") === "on", notas: f.get("notas").trim() || null,
+      notas: texto(f, "notas"),
     };
     if (t.id) {
       const { error } = await sb.from("tramites").update(fila).eq("id", t.id);
       if (error) throw error;
-      const nota = (f.get("nueva_nota") ?? "").trim();
-      if (nota) {
-        const { error: e2 } = await sb.from("seguimientos").insert({ tramite_id: t.id, nota });
-        if (e2) throw e2;
-      }
     } else {
       const { data, error } = await sb.from("tramites").insert(fila).select("id").single();
       if (error) throw error;
       if (renuevaA) {
         const { error: e2 } = await sb.from("tramites").update({ renovado_por: data.id }).eq("id", renuevaA);
         if (e2) throw e2;
-        await sb.from("seguimientos").insert({ tramite_id: renuevaA, nota: `Renovado con el trámite #${data.id}` });
       }
     }
     aviso("Trámite guardado");
   });
 }
 
-// Botones dentro de las tablas
+// ---------------------------------------------------------------- catálogo
+function pintarCatalogo() {
+  const filas = datos.lineas.map((l) => {
+    const servs = datos.servicios.filter((s) => s.linea_id === l.id);
+    return `
+      <tr class="grupo ${l.activo ? "" : "inactivo"}">
+        <td colspan="4">${esc(l.nombre)}${l.activo ? "" : " (inactiva)"}</td>
+        <td><div class="acciones-fila">
+          <button class="btn mini" data-editar-linea="${l.id}">Editar</button>
+          <button class="btn mini" data-servicio-en="${l.id}">+ Servicio</button>
+        </div></td>
+      </tr>
+      ${servs.map((s) => `
+      <tr class="${s.activo ? "" : "inactivo"}">
+        <td style="padding-left:28px">${esc(s.nombre)}${s.activo ? "" : " (inactivo)"}</td>
+        <td>${vigenciaTexto(s.vigencia_meses)}</td>
+        <td>${s.vigencia_meses == null ? "—" : `${s.dias_aviso} días antes`}</td>
+        <td>${((n) => `${n} trámite${n === 1 ? "" : "s"}`)(datos.tramites.filter((t) => t.servicio_id === s.id).length)}</td>
+        <td><button class="btn mini" data-editar-servicio="${s.id}">Editar</button></td>
+      </tr>`).join("") || `<tr><td colspan="5" class="sutil" style="padding-left:28px">Sin servicios.</td></tr>`}`;
+  }).join("");
+  $("#tabla-catalogo").innerHTML = `
+    <thead><tr><th>Línea / servicio</th><th>Duración del documento</th><th>Aviso por correo</th><th>Uso</th><th></th></tr></thead>
+    <tbody>${filas || `<tr><td colspan="5" class="vacio">Aún no hay líneas.</td></tr>`}</tbody>`;
+}
+$("#btn-nueva-linea").addEventListener("click", () => formLinea());
+$("#btn-nuevo-servicio").addEventListener("click", () => formServicio());
+
+function formLinea(l = {}) {
+  abrirModal(l.id ? "Editar línea" : "Nueva línea", `
+    <div class="rejilla">
+      <label class="ancho">Nombre de la línea *<input name="nombre" required placeholder="Ej.: RUNT" value="${esc(l.nombre)}"></label>
+      <label>Orden en la lista<input type="number" name="orden" value="${esc(l.orden ?? datos.lineas.length + 1)}"></label>
+      <label class="check"><input type="checkbox" name="activo" ${l.activo === false ? "" : "checked"}> Activa</label>
+    </div>`,
+  async (f) => {
+    const fila = { nombre: texto(f, "nombre"), orden: Number(f.get("orden") || 0), activo: f.get("activo") === "on" };
+    const { error } = l.id
+      ? await sb.from("lineas").update(fila).eq("id", l.id)
+      : await sb.from("lineas").insert(fila);
+    if (error) throw error;
+    aviso("Línea guardada");
+  });
+}
+
+function formServicio(s = {}) {
+  if (!datos.lineas.length) return aviso("Primero cree una línea.");
+  const noVence = s.id ? s.vigencia_meses == null : false;
+  abrirModal(s.id ? "Editar servicio" : "Nuevo servicio", `
+    <div class="rejilla">
+      <label class="ancho">Línea *<select name="linea_id" required>${datos.lineas.map((l) =>
+        `<option value="${l.id}" ${l.id === s.linea_id ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select></label>
+      <label class="ancho">Nombre del servicio *<input name="nombre" required placeholder="Ej.: Trámite de matrícula" value="${esc(s.nombre)}"></label>
+      <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses" value="${esc(noVence ? "" : s.vigencia_meses ?? 12)}">
+        <small>12 = un año.</small></label>
+      <label>Avisar por correo (días antes)<input type="number" min="0" name="dias_aviso" value="${esc(s.dias_aviso ?? 15)}"></label>
+      <label class="check"><input type="checkbox" name="no_vence" ${noVence ? "checked" : ""}> El documento no vence</label>
+      <label class="check"><input type="checkbox" name="activo" ${s.activo === false ? "" : "checked"}> Activo</label>
+    </div>`,
+  async (f) => {
+    const sinVencimiento = f.get("no_vence") === "on";
+    if (!sinVencimiento && !(Number(f.get("vigencia_meses")) > 0)) {
+      throw new Error("Escriba la duración en meses o marque «El documento no vence».");
+    }
+    const fila = {
+      linea_id: Number(f.get("linea_id")), nombre: texto(f, "nombre"),
+      vigencia_meses: sinVencimiento ? null : Number(f.get("vigencia_meses")),
+      dias_aviso: Number(f.get("dias_aviso") || 15), activo: f.get("activo") === "on",
+    };
+    const { error } = s.id
+      ? await sb.from("servicios").update(fila).eq("id", s.id)
+      : await sb.from("servicios").insert(fila);
+    if (error) throw error;
+    aviso("Servicio guardado");
+  });
+}
+
+// ---------------------------------------------------------------- botones de las tablas
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const id = (k) => Number(b.dataset[k]);
-  if (b.dataset.ver) formTramite(datos.tramites.find((t) => t.id === id("ver")));
-  if (b.dataset.editarCliente) formCliente(datos.clientes.find((c) => c.id === id("editarCliente")));
-  if (b.dataset.tramitePara) formTramite({ cliente_id: id("tramitePara") });
-  if (b.dataset.renovar) {
+  const d = b.dataset;
+  if (d.ver) formTramite(datos.tramites.find((t) => t.id === id("ver")));
+  if (d.editarCliente) formCliente(datos.clientes.find((c) => c.id === id("editarCliente")));
+  if (d.tramitePara) formTramite({ cliente_id: id("tramitePara") });
+  if (d.renovar) {
     const viejo = datos.tramites.find((t) => t.id === id("renovar"));
-    formTramite({ cliente_id: viejo.cliente_id, tipo_id: viejo.tipo_id, entidad: viejo.entidad }, { renuevaA: viejo.id });
+    formTramite({ cliente_id: viejo.cliente_id, servicio_id: viejo.servicio_id, referencia: viejo.referencia },
+      { renuevaA: viejo.id });
   }
+  if (d.editarLinea) formLinea(linea(id("editarLinea")));
+  if (d.servicioEn) formServicio({ linea_id: id("servicioEn") });
+  if (d.editarServicio) formServicio(servicio(id("editarServicio")));
 });
 
 // ---------------------------------------------------------------- ventana
@@ -363,8 +433,10 @@ $("#modal-form").addEventListener("submit", async (e) => {
   } catch (err) {
     console.error(err);
     $("#modal-error").textContent = err.code === "23505"
-      ? "Ya existe un cliente con ese documento."
-      : "No se pudo guardar: " + err.message;
+      ? "Ya existe un registro con ese nombre o documento."
+      : err.code === "23503"
+        ? "No se puede: hay trámites o servicios que dependen de este registro. Márquelo como inactivo."
+        : "No se pudo guardar: " + err.message;
   } finally {
     boton.disabled = false;
   }

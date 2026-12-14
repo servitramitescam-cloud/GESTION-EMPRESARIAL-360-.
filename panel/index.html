@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Panel de seguimiento · Gestión Empresarial 360</title>
+  <title>Panel de administración · Gestión Empresarial-360</title>
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
   <!-- Ingreso -->
   <section id="vista-login" class="login" hidden>
     <form id="form-login" class="tarjeta login-caja">
-      <h1>Panel de seguimiento</h1>
-      <p class="sutil">Acceso solo para el equipo.</p>
+      <h1>Panel de administración</h1>
+      <p class="sutil">Acceso solo para administradores.</p>
       <label>Correo <input type="email" name="email" required autocomplete="username"></label>
       <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
       <button type="submit" class="btn primario">Entrar</button>
@@ -23,11 +23,12 @@
   <!-- Aplicación -->
   <div id="vista-app" hidden>
     <header class="barra">
-      <strong>Gestión Empresarial 360 · Seguimiento</strong>
+      <strong>Gestión Empresarial-360 · Clientes</strong>
       <nav>
         <button class="pestana activa" data-vista="resumen">Vencimientos</button>
         <button class="pestana" data-vista="clientes">Clientes</button>
         <button class="pestana" data-vista="tramites">Trámites</button>
+        <button class="pestana" data-vista="catalogo">Catálogo</button>
       </nav>
       <span class="usuario"><span id="usuario-email"></span>
         <button id="btn-salir" class="btn enlace">Salir</button></span>
@@ -38,7 +39,6 @@
       <section id="vista-resumen" class="vista">
         <div class="kpis">
           <div class="kpi rojo"><span id="kpi-vencidos">0</span>Vencidos</div>
-          <div class="kpi naranja"><span id="kpi-hoy">0</span>Vencen hoy</div>
           <div class="kpi amarillo"><span id="kpi-proximos">0</span>Por vencer</div>
           <div class="kpi verde"><span id="kpi-aldia">0</span>Al día</div>
         </div>
@@ -47,7 +47,6 @@
             <option value="alerta">Vencidos y por vencer</option>
             <option value="">Todos</option>
             <option value="vencido">Solo vencidos</option>
-            <option value="vence_hoy">Vencen hoy</option>
             <option value="por_vencer">Por vencer</option>
             <option value="al_dia">Al día</option>
           </select>
@@ -59,7 +58,7 @@
       <!-- Clientes -->
       <section id="vista-clientes" class="vista" hidden>
         <div class="filtros">
-          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre, documento, negocio o teléfono">
+          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre, documento, teléfono o correo">
           <button id="btn-nuevo-cliente" class="btn primario">+ Nuevo cliente</button>
         </div>
         <div class="tabla-envoltura"><table id="tabla-clientes"></table></div>
@@ -68,19 +67,26 @@
       <!-- Trámites -->
       <section id="vista-tramites" class="vista" hidden>
         <div class="filtros">
-          <input id="buscar-tramite" type="search" placeholder="Buscar por cliente, tipo o radicado">
+          <input id="buscar-tramite" type="search" placeholder="Buscar por cliente, línea, servicio o referencia">
           <select id="filtro-estado">
             <option value="">Todos los estados</option>
-            <option value="pendiente">Pendiente</option>
             <option value="en_proceso">En proceso</option>
-            <option value="radicado">Radicado</option>
-            <option value="aprobado">Aprobado</option>
-            <option value="rechazado">Rechazado</option>
+            <option value="finalizado">Finalizado</option>
             <option value="cancelado">Cancelado</option>
           </select>
           <button id="btn-nuevo-tramite" class="btn primario">+ Nuevo trámite</button>
         </div>
         <div class="tabla-envoltura"><table id="tabla-tramites"></table></div>
+      </section>
+      <!-- Catálogo de líneas y servicios -->
+      <section id="vista-catalogo" class="vista" hidden>
+        <p class="sutil">Las <b>líneas</b> agrupan los <b>servicios</b> (ej.: RUNT → Trámite de matrícula).
+          En cada servicio se define cuánto dura el documento y con cuántos días de anticipación se avisa por correo.</p>
+        <div class="filtros">
+          <button id="btn-nueva-linea" class="btn">+ Nueva línea</button>
+          <button id="btn-nuevo-servicio" class="btn primario">+ Nuevo servicio</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-catalogo"></table></div>
       </section>
     </main>
   </div>

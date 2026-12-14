@@ -67,7 +67,7 @@ main { padding: 20px; max-width: 1300px; margin: 0 auto; }
 .kpi { background: #fff; border-radius: var(--radio); padding: 14px 16px; border-left: 6px solid; color: var(--sutil); font-size: .9rem; }
 .kpi span { display: block; font-size: 1.8rem; font-weight: 700; color: var(--texto); }
 .kpi.rojo { border-color: var(--rojo); }
-.kpi.naranja { border-color: var(--naranja); }
+
 .kpi.amarillo { border-color: var(--acento); }
 .kpi.verde { border-color: var(--verde); }
 
@@ -84,7 +84,7 @@ td .acciones-fila { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .chip.vencido { background: #fdecea; color: var(--rojo); }
-.chip.vence_hoy { background: #fdf0e4; color: var(--naranja); }
+
 .chip.por_vencer { background: #fff7e0; color: var(--amarillo); }
 .chip.al_dia { background: #e3f7f1; color: #00795a; }
 .chip.estado { background: #eef2f7; color: var(--primario); }
@@ -112,3 +112,5 @@ dialog::backdrop { background: rgba(11, 41, 73, .45); }
   .rejilla { grid-template-columns: 1fr; }
   main { padding: 12px; }
 }
+tr.grupo td { background: #f0f4f9; font-weight: 700; color: var(--primario); }
+tr.inactivo td { opacity: .55; }
