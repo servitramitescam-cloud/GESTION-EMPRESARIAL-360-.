@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.servitramitescamaradecomercio.com/sitemap.xml
