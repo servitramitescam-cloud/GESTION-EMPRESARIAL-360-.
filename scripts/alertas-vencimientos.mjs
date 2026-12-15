@@ -3,6 +3,7 @@
 // (editable en el panel, pestaña Ajustes):
 //   - resumen a los administradores (si avisar_admins)
 //   - un correo a cada cliente con correo que aceptó avisos (si avisar_clientes)
+//   - un correo de agradecimiento con enlace de reseña cuando se termina un trámite (si agradecer_clientes)
 // "Por vencer" = faltan los días de aviso del servicio o menos (15 por defecto).
 // Lo ejecuta GitHub Actions (.github/workflows/alertas-vencimientos.yml).
 // No necesita dependencias: usa fetch de Node 18+.
@@ -17,7 +18,7 @@
 //   DRY_RUN=1                    (opcional) no envía ni registra; muestra a quién iría cada correo
 //   DRY_RUN_DIR=carpeta          (opcional, con DRY_RUN) guarda cada correo como .html para verlo
 
-import { correoAdmin, correoCliente } from "./plantillas-correo.mjs";
+import { correoAdmin, correoCliente, correoFinalizado } from "./plantillas-correo.mjs";
 
 const env = process.env;
 const DRY = env.DRY_RUN === "1";
@@ -48,6 +49,35 @@ const ajustes = (await rest("ajustes?id=eq.1&select=*"))[0] ?? { avisar_admins: 
 const pendientes = await rest("v_vencimientos?semaforo=neq.al_dia&order=fecha_vencimiento.asc");
 const enviadas = await rest("alertas_enviadas?select=tramite_id,tipo_alerta");
 const yaAvisado = new Set(enviadas.map((a) => `${a.tramite_id}:${a.tipo_alerta}`));
+
+// 0. "Terminamos tu trámite": un correo de agradecimiento por cada trámite finalizado en los
+//    últimos 3 días (si agradecer_clientes está activo en Ajustes). Se envía una sola vez.
+if (ajustes.agradecer_clientes) {
+  const desde = new Date(Date.now() - 3 * 864e5).toISOString();
+  const finalizados = await rest(
+    "tramites?select=id,referencia,fecha_vencimiento,clientes!inner(nombre,email,recibir_avisos,activo)," +
+      "servicios(nombre,lineas(nombre)),establecimientos(nombre)" +
+      `&estado=eq.finalizado&finalizado_en=gte.${encodeURIComponent(desde)}`);
+  const agradecidos = [];
+  for (const t of finalizados) {
+    if (yaAvisado.has(`${t.id}:finalizado`)) continue;
+    const c = t.clientes;
+    if (!c.email || c.recibir_avisos === false || c.activo === false) continue;
+    const correo = correoFinalizado({
+      cliente: c.nombre, servicio: t.servicios.nombre, linea: t.servicios.lineas?.nombre ?? "",
+      referencia: t.referencia, fecha_vencimiento: t.fecha_vencimiento, establecimiento: t.establecimientos?.nombre,
+    }, ajustes);
+    if (await enviar({ to: [c.email], ...correo, ...(ajustes.correo_respuesta ? { reply_to: ajustes.correo_respuesta } : {}) }))
+      agradecidos.push(t.id);
+  }
+  console.log(`Correos de "trámite terminado": ${agradecidos.length}.`);
+  if (!DRY && agradecidos.length)
+    await rest("alertas_enviadas?on_conflict=tramite_id,tipo_alerta", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify(agradecidos.map((id) => ({ tramite_id: id, tipo_alerta: "finalizado" }))),
+    });
+}
 
 const nuevos = pendientes.filter((v) => !yaAvisado.has(`${v.tramite_id}:${tipoAlerta(v.semaforo)}`));
 console.log(`Pendientes: ${pendientes.length} · Avisos nuevos: ${nuevos.length}`);

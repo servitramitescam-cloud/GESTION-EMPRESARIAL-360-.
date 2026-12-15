@@ -230,7 +230,7 @@ returns trigger language plpgsql
 security definer set search_path = public as $$
 begin
   if new.fecha_vencimiento is distinct from old.fecha_vencimiento then
-    delete from public.alertas_enviadas where tramite_id = new.id;
+    delete from public.alertas_enviadas where tramite_id = new.id and tipo_alerta <> 'finalizado';
   end if;
   return new;
 end;
@@ -239,6 +239,26 @@ $$;
 drop trigger if exists tramites_reinicia_alertas on public.tramites;
 create trigger tramites_reinicia_alertas after update on public.tramites
   for each row execute function public.reiniciar_alertas();
+
+-- Cuándo se terminó el trámite (para el correo "terminamos tu trámite" con enlace de reseña).
+alter table public.tramites add column if not exists finalizado_en timestamptz;
+alter table public.ajustes  add column if not exists agradecer_clientes boolean not null default false;
+
+create or replace function public.marcar_finalizado()
+returns trigger language plpgsql as $$
+begin
+  if new.estado = 'finalizado' and (tg_op = 'INSERT' or old.estado is distinct from 'finalizado') then
+    new.finalizado_en := now();
+  elsif new.estado <> 'finalizado' then
+    new.finalizado_en := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists tramites_finalizado on public.tramites;
+create trigger tramites_finalizado before insert or update on public.tramites
+  for each row execute function public.marcar_finalizado();
 
 -- ---------------------------------------------------------------------
 -- 7. Vista de vencimientos con semáforo (hora de Bogotá)

@@ -212,3 +212,83 @@ ${panelUrl ? `<tr><td style="padding:0 28px 28px;text-align:center">${boton(pane
   const pie = `<div style="font-size:12px;color:${SUAVE};text-align:center;padding:16px 12px">Aviso automático del panel de clientes de ${esc(negocio)}. Los textos y a quién llega se cambian en Ajustes.</div>`;
   return { subject: asunto, html: marco(contenido, nuevos.map((v) => v.cliente).join(", "), pie) };
 }
+
+// ---------------------------------------------------------------- correo "terminamos tu trámite"
+// Una frase cercana según lo que contrató el cliente (se busca por palabras en la línea y el servicio).
+const LOGROS = [
+  [/c[aá]mara|matr[ií]cula|mercantil|constituc/i, "Tu negocio ya está al día ante la Cámara de Comercio. Puedes seguir vendiendo con tranquilidad, con tus papeles en regla."],
+  [/rut|dian|tributari|renta|factura/i, "Tus papeles con la DIAN quedaron en orden, sin filas ni enredos."],
+  [/bombero|extintor|t[eé]cnico/i, "Tu local ya cuenta con el concepto de Bomberos. Tu negocio y tu gente están más seguros."],
+  [/sanit|sanidad|salud|manipula/i, "Tu concepto sanitario quedó listo, para que atiendas a tus clientes con toda la confianza."],
+  [/sayco|acinpro|osa|m[uú]sica/i, "Ya puedes poner música en tu local sin preocuparte por multas."],
+  [/suelo/i, "El uso de suelo de tu local quedó revisado y en regla."],
+  [/emergencia|evacuaci|simulacro/i, "Tu plan de emergencias quedó listo. Tu equipo sabrá qué hacer si algo pasa."],
+  [/tr[aá]nsito|runt|veh[ií]cul|licencia|placa/i, "Tu trámite de tránsito quedó listo, para que sigas rodando sin preocupaciones."],
+];
+const logro = (t) =>
+  (LOGROS.find(([re]) => re.test(`${t.linea} ${t.servicio}`)) ?? [, "Todo quedó listo y en orden, como te lo prometimos."])[1];
+
+export function correoFinalizado(t, aj) {
+  const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
+  const nombre = primerNombre(t.cliente);
+  const resenas = aj.enlace_resenas || RESENAS_DEFECTO;
+  const wa = numeroWa(aj.whatsapp_negocio);
+  const textoWa = `Hola, soy ${t.cliente}. Tengo una pregunta sobre mi ${t.servicio}.`;
+  const lugar = t.establecimiento ? ` para ${t.establecimiento}` : "";
+
+  const contenido = `
+<tr><td style="background:linear-gradient(135deg,${AZUL},${AZUL_OSCURO});background-color:${AZUL};padding:32px 32px 30px;text-align:center">
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px"><tr><td>${logo(aj, 96)}</td></tr></table>
+  <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${DORADO};font-weight:700">${esc(negocio)}</div>
+  <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:800;margin-top:10px">¡Listo, ${esc(nombre)}! 🎉</div>
+  <div style="font-size:16px;color:#cfe0f3;margin-top:8px">Terminamos tu trámite. Ya puedes estar en paz.</div>
+</td></tr>
+<tr><td style="padding:32px 32px 8px">
+  ${parrafos(`Hoy te queremos contar una buena noticia: terminamos tu ${t.servicio}${lugar}.\n\n${logro(t)}\n\nGracias por dejar tu negocio en nuestras manos. Sabemos lo mucho que te ha costado construirlo, y para nosotros es un orgullo acompañarte.`)}
+</td></tr>
+<tr><td style="padding:0 32px 8px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:14px">
+    <tr><td style="padding:20px 22px">
+      <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${SUAVE};font-weight:700">${esc(t.linea)}</div>
+      <div style="font-size:20px;font-weight:800;color:${AZUL};margin:4px 0 10px">${esc(t.servicio)}</div>
+      <span style="display:inline-block;background:#e6f7f1;color:${VERDE};font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px">✔ Terminado</span>
+      ${t.referencia ? `<div style="font-size:14px;color:${SUAVE};margin-top:10px">Referencia: ${esc(t.referencia)}</div>` : ""}
+      ${t.fecha_vencimiento ? `<div style="font-size:15px;color:${TEXTO};margin-top:10px">📅 Vigente hasta el <b>${fechaLarga(t.fecha_vencimiento)}</b>. No te preocupes: te escribimos antes de que venza.</div>` : ""}
+    </td></tr>
+  </table>
+</td></tr>
+<tr><td style="padding:28px 32px 8px;text-align:center">
+  <div style="font-size:22px;font-weight:800;color:${AZUL}">¿Cómo te atendimos?</div>
+  <div style="font-size:30px;letter-spacing:6px;color:${DORADO};margin:6px 0 10px">★★★★★</div>
+  <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${TEXTO}">Tu opinión nos ayuda muchísimo. Con un minuto de tu tiempo, otros negocios como el tuyo nos pueden encontrar y confiar en nosotros.</p>
+  ${boton(resenas, "⭐ Calificar nuestro servicio", "#d99a17")}
+  <div style="font-size:13px;color:${SUAVE};margin-top:10px">Se abre Google y solo eliges las estrellas. ¡Gracias de corazón!</div>
+</td></tr>
+<tr><td style="padding:24px 32px 32px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${FONDO};border-radius:14px">
+    <tr><td style="padding:18px 20px;font-size:15px;line-height:1.6;color:${TEXTO}">
+      <b style="color:${AZUL}">¿Te quedó alguna duda?</b><br>
+      Escríbenos cuando quieras${wa ? ` por <a href="https://wa.me/${wa}?text=${encodeURIComponent(textoWa)}" style="color:${VERDE};font-weight:700">WhatsApp</a>` : ""} o responde este correo. Siempre te contesta una persona.
+    </td></tr>
+  </table>
+  <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:${TEXTO}">Un abrazo, y que a tu negocio le vaya muy bien. 💙</p>
+  <p style="margin:6px 0 0;font-size:16px;color:${TEXTO}"><b>Tu equipo de ${esc(negocio)}</b></p>
+</td></tr>`;
+
+  const pie = `<div style="max-width:600px;font-size:12px;line-height:1.6;color:${SUAVE};text-align:center;padding:16px 12px">
+  ${esc(negocio)}${aj.direccion_negocio ? " · " + esc(aj.direccion_negocio) : ""}${aj.whatsapp_negocio ? " · WhatsApp " + esc(aj.whatsapp_negocio) : ""}<br>
+  ${aj.sitio_web ? `<a href="${esc(aj.sitio_web)}" style="color:${SUAVE}">${esc(aj.sitio_web.replace(/^https?:\/\//, ""))}</a><br>` : ""}
+  Recibes este correo porque hicimos un trámite contigo.
+</div>`;
+
+  const texto = `¡Listo, ${nombre}!\n\nTerminamos tu ${t.servicio}${lugar}. ${logro(t)}\n\n` +
+    (t.fecha_vencimiento ? `Vigente hasta el ${fechaLarga(t.fecha_vencimiento)}. Te escribimos antes de que venza.\n\n` : "") +
+    `¿Cómo te atendimos? Califícanos en Google: ${resenas}\n\n` +
+    (wa ? `¿Dudas? WhatsApp: https://wa.me/${wa}\n\n` : "") +
+    `Un abrazo,\nTu equipo de ${negocio}`;
+  return {
+    subject: `¡Listo, ${nombre}! Terminamos tu ${t.servicio} 🎉`,
+    html: marco(contenido, `Terminamos tu ${t.servicio}. ¿Nos cuentas cómo te fue?`, pie),
+    text: texto,
+  };
+}

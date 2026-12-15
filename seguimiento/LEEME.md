@@ -49,6 +49,14 @@ Se manda un correo cuando un documento entra en *por vencer* (15 días antes, o 
 el servicio) y otro si llega a vencerse. El correo trae la lista completa de pendientes.
 Cada aviso se envía una sola vez; si se cambia la fecha de vencimiento, vuelve a avisar.
 
+### Correo "terminamos tu trámite"
+
+Si en Ajustes se activa *Cuando un trámite pase a «Finalizado»…*, a la mañana siguiente de
+marcar un trámite como finalizado el cliente recibe un correo cálido que le cuenta qué quedó
+listo (con una frase según la línea: Cámara de Comercio, DIAN, Bomberos, Sanidad, Sayco,
+uso de suelo, tránsito…), hasta cuándo está vigente y un botón para calificarnos en Google.
+Se envía una sola vez por trámite y solo si el cliente tiene correo y acepta avisos.
+
 ## Puesta en marcha
 
 Ya hecho (14/12/2026):
