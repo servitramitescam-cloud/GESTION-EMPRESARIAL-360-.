@@ -811,7 +811,7 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
   const f = new FormData(e.target);
   const fila = {
     avisar_admins: f.get("avisar_admins") === "on", correos_admins: texto(f, "correos_admins"),
-    avisar_clientes: f.get("avisar_clientes") === "on", correo_respuesta: texto(f, "correo_respuesta"),
+    avisar_clientes: f.get("avisar_clientes") === "on", agradecer_clientes: f.get("agradecer_clientes") === "on", correo_respuesta: texto(f, "correo_respuesta"),
     asunto_cliente: texto(f, "asunto_cliente"), mensaje_cliente: texto(f, "mensaje_cliente"),
     nombre_negocio: texto(f, "nombre_negocio"), whatsapp_negocio: texto(f, "whatsapp_negocio"),
     direccion_negocio: texto(f, "direccion_negocio"), sitio_web: texto(f, "sitio_web"), logo_url: texto(f, "logo_url"),
