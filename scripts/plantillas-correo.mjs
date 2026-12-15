@@ -10,6 +10,8 @@ const SUAVE = "#6b7280";
 const FONDO = "#f3f6fa";
 const FUENTE = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const LOGO_DEFECTO = "https://www.servitramitescamaradecomercio.com/images/logo-correo.png";
+// Enlace directo para dejar una reseña en la ficha de Google del negocio (el mismo del QR).
+const RESENAS_DEFECTO = "https://search.google.com/local/writereview?placeid=ChIJ3ZKPXiGfP44RA7tdjc3ScdA";
 const logo = (aj, tam) =>
   `<img src="${esc(aj.logo_url || LOGO_DEFECTO)}" width="${tam}" height="${tam}" alt="${esc(aj.nombre_negocio || "Logo")}" style="display:block;width:${tam}px;height:${tam}px;border-radius:50%;border:3px solid #ffffff;background:#ffffff">`;
 
@@ -81,6 +83,7 @@ export function correoCliente(v, aj) {
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const vencido = v.dias_restantes < 0;
   const wa = numeroWa(aj.whatsapp_negocio);
+  const resenas = aj.enlace_resenas || RESENAS_DEFECTO;
   const textoWa = `Hola, soy ${v.cliente}. Quiero que me ayuden con mi ${v.servicio}.`;
   const estado = vencido
     ? { color: "#c0392b", fondo: "#fdecea", texto: "Vencido" }
@@ -122,6 +125,8 @@ export function correoCliente(v, aj) {
   </table>
   <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:${TEXTO}">Gracias por confiar en nosotros. Tu negocio también es nuestra familia. 💙</p>
   <p style="margin:6px 0 0;font-size:16px;color:${TEXTO}"><b>Tu equipo de ${esc(negocio)}</b></p>
+  <p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:${SUAVE}">¿Te hemos ayudado? Tu opinión ayuda a otros negocios a encontrarnos:
+    <a href="${esc(resenas)}" style="color:${AZUL};font-weight:700">⭐ déjanos tu reseña en Google</a></p>
 </td></tr>`;
 
   const pie = `<div style="max-width:600px;font-size:12px;line-height:1.6;color:${SUAVE};text-align:center;padding:16px 12px">
@@ -134,7 +139,8 @@ export function correoCliente(v, aj) {
   const texto = `Hola, ${primerNombre(v.cliente)}:\n\n${llenar(aj.mensaje_cliente, v)}\n\n` +
     `${v.servicio} (${v.linea}): ${cuando(v)}.\n\n` +
     (wa ? `Escríbenos por WhatsApp: https://wa.me/${wa}\n` : "") +
-    `o responde este correo.\n\nTu equipo de ${negocio}`;
+    `o responde este correo.\n\nTu equipo de ${negocio}\n\n` +
+    `¿Te hemos ayudado? Déjanos tu reseña en Google: ${resenas}`;
   return { subject: asunto, html: marco(contenido, `Tu ${v.servicio} ${cuando(v)}. Te ayudamos.`, pie), text: texto };
 }
 

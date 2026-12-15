@@ -164,6 +164,8 @@ alter table public.ajustes add column if not exists whatsapp_negocio  text defau
 alter table public.ajustes add column if not exists direccion_negocio text default 'Calle 16 Sur # 18-33, Local 204, Bogotá';
 alter table public.ajustes add column if not exists sitio_web         text default 'https://www.servitramitescamaradecomercio.com';
 alter table public.ajustes add column if not exists logo_url          text default 'https://www.servitramitescamaradecomercio.com/images/logo-correo.png';
+-- Enlace de reseñas de Google (opcional: si queda vacío, el correo usa el de la ficha actual).
+alter table public.ajustes add column if not exists enlace_resenas    text default 'https://search.google.com/local/writereview?placeid=ChIJ3ZKPXiGfP44RA7tdjc3ScdA';
 
 -- Textos cálidos por defecto para el correo al cliente (solo si siguen los textos iniciales).
 alter table public.ajustes alter column asunto_cliente set default '{cliente}, te ayudamos a tener tu {servicio} al día';
