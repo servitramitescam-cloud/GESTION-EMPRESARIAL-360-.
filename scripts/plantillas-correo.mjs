@@ -324,3 +324,94 @@ export function correoFinalizado(t, aj) {
     text: texto,
   };
 }
+
+// ---------------------------------------------------------------- correo "recibimos tu trámite"
+// Se envía cuando se crea un trámite «En proceso»: le cuenta al cliente qué contrató y qué sigue.
+// t: { cliente, cliente_nombre1, servicio, linea, referencia, establecimiento, tiempo (opcional, ej. "3 a 5 días hábiles") }
+export function correoIniciado(t, aj) {
+  const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
+  const nombre = saludo(t);
+  const wa = numeroWa(aj.whatsapp_negocio);
+  const textoWa = `Hola, soy ${t.cliente}. Quiero saber cómo va mi ${t.servicio}.`;
+  const lugar = t.establecimiento ? ` para ${t.establecimiento}` : "";
+
+  const paso = (n, titulo, detalle, estado) => {
+    const color = estado === "hecho" ? VERDE : estado === "ahora" ? DORADO : "#cbd5e1";
+    const marca = estado === "hecho" ? "✔" : n;
+    return `<tr>
+      <td style="width:40px;vertical-align:top;padding:0 0 16px">
+        <div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:${color};color:#ffffff;font-weight:800;font-size:15px;text-align:center">${marca}</div>
+      </td>
+      <td style="vertical-align:top;padding:4px 0 16px 6px;font-size:15px;line-height:1.5;color:${TEXTO}">
+        <b style="color:${estado === "pendiente" ? SUAVE : AZUL}">${titulo}</b>${estado === "ahora" ? ` <span style="display:inline-block;background:#fff6df;color:#9a6b00;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;margin-left:4px">Aquí vamos</span>` : ""}<br>
+        <span style="color:${SUAVE}">${detalle}</span>
+      </td>
+    </tr>`;
+  };
+
+  const contenido = `
+<tr><td style="background:linear-gradient(135deg,${AZUL},${AZUL_OSCURO});background-color:${AZUL};padding:32px 32px 30px;text-align:center">
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px"><tr><td>${logo(aj, 96)}</td></tr></table>
+  <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${DORADO};font-weight:700">${esc(negocio)}</div>
+  <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:800;margin-top:10px">¡Manos a la obra, ${esc(nombre)}! 💪</div>
+  <div style="font-size:16px;color:#cfe0f3;margin-top:8px">Recibimos tu trámite y ya estamos trabajando en él.</div>
+</td></tr>
+<tr><td style="padding:32px 32px 8px">
+  ${parrafos(`Gracias por confiar en nosotros. Desde hoy tu ${t.servicio}${lugar} está en nuestras manos.\n\nNo tienes que hacer filas ni preocuparte por los papeles: nosotros nos encargamos de todo y te contamos cómo va.`)}
+</td></tr>
+<tr><td style="padding:0 32px 8px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:14px">
+    <tr><td style="padding:20px 22px">
+      <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${SUAVE};font-weight:700">${esc(t.linea)}</div>
+      <div style="font-size:20px;font-weight:800;color:${AZUL};margin:4px 0 10px">${esc(t.servicio)}</div>
+      <span style="display:inline-block;background:#e8f0f9;color:${AZUL};font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px">⏳ En proceso</span>
+      ${t.establecimiento ? `<div style="font-size:14px;color:${SUAVE};margin-top:10px">Establecimiento: ${esc(t.establecimiento)}</div>` : ""}
+      ${t.referencia ? `<div style="font-size:14px;color:${SUAVE};margin-top:${t.establecimiento ? 2 : 10}px">Referencia: ${esc(t.referencia)}</div>` : ""}
+      ${t.tiempo ? `<div style="font-size:15px;color:${TEXTO};margin-top:10px">🗓️ Tiempo aproximado: <b>${esc(t.tiempo)}</b></div>` : ""}
+    </td></tr>
+  </table>
+</td></tr>
+<tr><td style="padding:26px 32px 4px">
+  <div style="font-size:20px;font-weight:800;color:${AZUL};margin-bottom:14px">¿Qué sigue?</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    ${paso(1, "Recibimos tu trámite", "Ya tenemos tus datos y lo que necesitas.", "hecho")}
+    ${paso(2, "Lo estamos gestionando", "Hacemos las vueltas ante la entidad por ti. Si nos falta algún documento, te escribimos.", "ahora")}
+    ${paso(3, "Te avisamos cuando esté listo", "Te llega un correo apenas lo terminemos.", "pendiente")}
+  </table>
+</td></tr>
+<tr><td style="padding:8px 32px 8px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${FONDO};border-radius:14px">
+    <tr><td style="padding:18px 20px;font-size:15px;line-height:1.6;color:${TEXTO}">
+      <b style="color:${AZUL}">¿Quieres saber cómo va?</b><br>
+      Escríbenos cuando quieras${wa ? ` por <a href="https://wa.me/${wa}?text=${encodeURIComponent(textoWa)}" style="color:${VERDE};font-weight:700">WhatsApp</a>` : ""} o responde este correo. Siempre te contesta una persona.
+    </td></tr>
+  </table>
+</td></tr>
+<tr><td style="padding:24px 32px 4px;text-align:center">
+  <div style="font-size:18px;font-weight:800;color:${AZUL}">Mientras tanto, síguenos</div>
+  <p style="margin:6px 0 16px;font-size:15px;line-height:1.6;color:${TEXTO}">Compartimos consejos para que tu negocio esté siempre al día.</p>
+  ${redesHtml()}
+</td></tr>
+<tr><td style="padding:24px 32px 32px">
+  <p style="margin:0;font-size:16px;line-height:1.6;color:${TEXTO}">Tu negocio también es nuestra familia. Estamos contigo. 💙</p>
+  <p style="margin:6px 0 0;font-size:16px;color:${TEXTO}"><b>Tu equipo de ${esc(negocio)}</b></p>
+</td></tr>`;
+
+  const pie = `<div style="max-width:600px;font-size:12px;line-height:1.6;color:${SUAVE};text-align:center;padding:16px 12px">
+  ${esc(negocio)}${aj.direccion_negocio ? " · " + esc(aj.direccion_negocio) : ""}${aj.whatsapp_negocio ? " · WhatsApp " + esc(aj.whatsapp_negocio) : ""}<br>
+  ${aj.sitio_web ? `<a href="${esc(aj.sitio_web)}" style="color:${SUAVE}">${esc(aj.sitio_web.replace(/^https?:\/\//, ""))}</a><br>` : ""}
+  Recibes este correo porque nos encargaste un trámite.
+</div>`;
+
+  const texto = `¡Manos a la obra, ${nombre}!\n\nRecibimos tu ${t.servicio}${lugar} y ya estamos trabajando en él.\n\n` +
+    (t.referencia ? `Referencia: ${t.referencia}\n` : "") + (t.tiempo ? `Tiempo aproximado: ${t.tiempo}\n` : "") +
+    `\n¿Qué sigue?\n1. Recibimos tu trámite (listo)\n2. Lo estamos gestionando (aquí vamos)\n3. Te avisamos cuando esté listo\n\n` +
+    (wa ? `¿Quieres saber cómo va? WhatsApp: https://wa.me/${wa}\n\n` : "") +
+    `Síguenos en redes:\n${REDES.map((r) => `${r.nombre}: ${r.url}`).join("\n")}\n\n` +
+    `Un abrazo,\nTu equipo de ${negocio}`;
+  return {
+    subject: `${nombre}, ya estamos trabajando en tu ${t.servicio}`,
+    html: marco(contenido, `Recibimos tu ${t.servicio}. Te contamos qué sigue.`, pie),
+    text: texto,
+  };
+}
