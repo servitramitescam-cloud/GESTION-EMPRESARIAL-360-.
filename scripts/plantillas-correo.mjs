@@ -12,6 +12,15 @@ const FUENTE = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const LOGO_DEFECTO = "https://www.servitramitescamaradecomercio.com/images/logo-correo.png";
 // Enlace directo para dejar una reseña en la ficha de Google del negocio (el mismo del QR).
 const RESENAS_DEFECTO = "https://search.google.com/local/writereview?placeid=ChIJ3ZKPXiGfP44RA7tdjc3ScdA";
+// Código QR que abre la misma página de reseñas (para escanearlo con el celular si leen el correo en el computador).
+const QR_DEFECTO = "https://www.servitramitescamaradecomercio.com/images/qr-resenas.png";
+// Redes sociales del negocio (las mismas del pie de la página web).
+const SITIO = "https://www.servitramitescamaradecomercio.com";
+export const REDES = [
+  { nombre: "Facebook", url: "https://www.facebook.com/gestionempresarial360", icono: `${SITIO}/images/redes/icono-facebook.png`, usuario: "Gestión Empresarial 360" },
+  { nombre: "Instagram", url: "https://www.instagram.com/servigestionempresarial360/", icono: `${SITIO}/images/redes/icono-instagram.png`, usuario: "@servigestionempresarial360" },
+  { nombre: "TikTok", url: "https://www.tiktok.com/@servigestion360", icono: `${SITIO}/images/redes/icono-tiktok.png`, usuario: "@servigestion360" },
+];
 const logo = (aj, tam) =>
   `<img src="${esc(aj.logo_url || LOGO_DEFECTO)}" width="${tam}" height="${tam}" alt="${esc(aj.nombre_negocio || "Logo")}" style="display:block;width:${tam}px;height:${tam}px;border-radius:50%;border:3px solid #ffffff;background:#ffffff">`;
 
@@ -232,6 +241,15 @@ const LOGROS = [
 const logro = (t) =>
   (LOGROS.find(([re]) => re.test(`${t.linea} ${t.servicio}`)) ?? [, "Todo quedó listo y en orden, como te lo prometimos."])[1];
 
+// Íconos de Facebook, Instagram y TikTok (imágenes PNG: Gmail no muestra SVG) con su nombre debajo.
+function redesHtml() {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr>${REDES.map((r) => `
+    <td align="center" style="padding:0 12px;vertical-align:top">
+      <a href="${esc(r.url)}" style="text-decoration:none;color:${AZUL}"><img src="${esc(r.icono)}" width="44" height="44" alt="${esc(r.nombre)}" style="display:block;width:44px;height:44px;margin:0 auto">
+      <span style="display:block;font-size:13px;font-weight:700;color:${AZUL};margin-top:6px">${esc(r.nombre)}</span></a>
+    </td>`).join("")}</tr></table>`;
+}
+
 export function correoFinalizado(t, aj) {
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const nombre = saludo(t);
@@ -267,6 +285,15 @@ export function correoFinalizado(t, aj) {
   <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${TEXTO}">Tu opinión nos ayuda muchísimo. Con un minuto de tu tiempo, otros negocios como el tuyo nos pueden encontrar y confiar en nosotros.</p>
   ${boton(resenas, "⭐ Calificar nuestro servicio", "#d99a17")}
   <div style="font-size:13px;color:${SUAVE};margin-top:10px">Se abre Google y solo eliges las estrellas. ¡Gracias de corazón!</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0"><tr>
+    <td style="padding-right:14px;vertical-align:middle"><a href="${esc(resenas)}"><img src="${esc(aj.qr_resenas_url || QR_DEFECTO)}" width="110" height="110" alt="Código QR para calificarnos en Google" style="display:block;width:110px;height:110px;border:1px solid #e5e7eb;border-radius:10px"></a></td>
+    <td style="vertical-align:middle;text-align:left;font-size:13px;line-height:1.5;color:${SUAVE};max-width:180px">¿Lo estás leyendo en el computador?<br>Escanea este código con la cámara de tu celular.</td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:28px 32px 4px;text-align:center">
+  <div style="font-size:20px;font-weight:800;color:${AZUL}">Sigamos en contacto</div>
+  <p style="margin:6px 0 16px;font-size:15px;line-height:1.6;color:${TEXTO}">Síguenos en redes: compartimos consejos para que tu negocio esté siempre al día.</p>
+  ${redesHtml()}
 </td></tr>
 <tr><td style="padding:24px 32px 32px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${FONDO};border-radius:14px">
@@ -289,6 +316,7 @@ export function correoFinalizado(t, aj) {
     (t.fecha_vencimiento ? `Vigente hasta el ${fechaLarga(t.fecha_vencimiento)}. Te escribimos antes de que venza.\n\n` : "") +
     `¿Cómo te atendimos? Califícanos en Google: ${resenas}\n\n` +
     (wa ? `¿Dudas? WhatsApp: https://wa.me/${wa}\n\n` : "") +
+    `Síguenos en redes:\n${REDES.map((r) => `${r.nombre}: ${r.url}`).join("\n")}\n\n` +
     `Un abrazo,\nTu equipo de ${negocio}`;
   return {
     subject: `¡Listo, ${nombre}! Terminamos tu ${t.servicio} 🎉`,

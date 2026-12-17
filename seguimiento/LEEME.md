@@ -152,3 +152,21 @@ El PDF se arma en el navegador (html2pdf.js) y lo envía la función de Supabase
 (`supabase/functions/enviar-cotizacion/index.ts`) por Resend, desde `cotizaciones@servitramitescamaradecomercio.com`
 con el nombre del negocio. Si en Ajustes hay correo del negocio, las respuestas llegan ahí y se envía una copia oculta.
 Una cotización en borrador pasa a «Enviada». La función necesita el secreto `RESEND_API_KEY` en Supabase → Edge Functions → Secrets.
+
+## Correo «¡Listo! Terminamos tu trámite»
+
+Sale **apenas** un administrador guarda un trámite como «Finalizado» en el panel (si en Ajustes está activo
+«Cuando un trámite pase a Finalizado…» y el cliente tiene correo y acepta avisos). Lleva el botón y el código QR
+para calificarnos en Google, y los enlaces a Facebook, Instagram y TikTok (constante `REDES` en
+`scripts/plantillas-correo.mjs`).
+
+El panel arma el correo con esa misma plantilla y lo envía la función de Supabase `enviar-finalizado`
+(`supabase/functions/enviar-finalizado/index.ts`, Verify JWT legacy desactivado, usa el secreto de Resend
+`RESEND_API_KEY` o `RESEND_API_KEY-1`). La función registra el envío en `alertas_enviadas`, así que la revisión
+diaria de GitHub Actions no lo repite; si el envío inmediato falla, esa revisión diaria lo manda al día siguiente.
+
+## Trámites desde una cotización aceptada
+
+Al guardar una cotización con estado «Aceptada» (y con el cliente elegido), el panel crea solo un trámite
+«En proceso» por cada servicio del catálogo cotizado. El botón «Crear trámites» sigue disponible por si la
+cotización se aceptó sin cliente registrado.
