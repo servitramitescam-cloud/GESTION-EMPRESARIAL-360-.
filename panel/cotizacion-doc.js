@@ -99,7 +99,11 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   const logo = aj.logo_imagen || logoDefecto;
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const t = calcularTotales(items, cot.iva_pct, cot.descuento);
-  const vence = sumarDias(cot.fecha, cot.validez_dias);
+  const dias = Number(cot.validez_dias) || 15;
+  const vence = sumarDias(cot.fecha, dias);
+  // «Preparada para»: la persona como título y la razón social debajo.
+  const titular = cot.cliente_persona || cot.cliente_razon || cot.cliente_nombre;
+  const empresa = cot.cliente_razon && cot.cliente_razon !== titular ? cot.cliente_razon : "";
   const hon = items.filter((i) => (i.tipo || "honorarios") === "honorarios");
   const ter = items.filter((i) => i.tipo === "terceros");
   let n = 0;
@@ -180,10 +184,12 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
   .meta div { background: var(--c1-suave); border-radius: 10px; padding: 8px 12px; font-size: 8.5pt; color: #52606d; }
   .meta b { display: block; font-size: 10.5pt; color: var(--c1-oscuro); }
+  .meta small { display: block; font-size: 8pt; color: #52606d; }
   .partes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .parte { border: 1px solid #e4e8ee; border-radius: 12px; padding: 12px 14px; }
   .parte h3 { margin: 0 0 4px; font-size: 8pt; letter-spacing: .14em; text-transform: uppercase; color: var(--c2); }
   .parte .nombre { font-size: 11.5pt; font-weight: 800; color: var(--c1-oscuro); }
+  .parte .empresa { font-size: 10pt; font-weight: 700; color: var(--c2); margin: 1px 0 3px; }
   .parte p { margin: 2px 0 0; font-size: 9pt; color: #52606d; }
   .asunto { margin: 16px 0 4px; font-size: 11pt; color: var(--c1-oscuro); }
   .intro { margin: 0 0 12px; color: #3e4c59; }
@@ -201,6 +207,8 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   .items s { color: #9aa5b1; font-weight: 500; margin-right: 4px; }
   .sello { display: inline-block; font-size: 7.5pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
     padding: 1px 8px; border-radius: 99px; background: var(--c3); color: ${textoSobre(c3)}; vertical-align: 1px; }
+  .vigencia { margin-top: 8px; font-size: 9pt; color: #52606d; }
+  .vigencia b { color: var(--c1-oscuro); }
   .ahorro { margin-top: 8px; font-size: 9pt; font-weight: 700; color: var(--c2); }
   .num { width: 28px; color: #9aa5b1; font-weight: 700; }
   .der { text-align: right; white-space: nowrap; } .fuerte { font-weight: 700; }
@@ -240,13 +248,13 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
 
   <div class="meta">
     <div>Fecha de emisión<b>${fechaLarga(cot.fecha)}</b></div>
-    <div>Válida hasta<b>${fechaLarga(vence)}</b></div>
+    <div>Vigencia de la oferta<b>${dias} ${dias === 1 ? "día" : "días"}</b><small>hasta el ${fechaLarga(vence)}</small></div>
     <div>Valor total<b>${pesos(t.total)}</b></div>
   </div>
 
   <section class="partes">
     <div class="parte"><h3>Preparada para</h3>
-      <div class="nombre">${esc(cot.cliente_nombre)}</div>${cliente.map((x) => `<p>${x}</p>`).join("")}</div>
+      <div class="nombre">${esc(titular)}</div>${empresa ? `<div class="empresa">${esc(empresa)}</div>` : ""}${cliente.map((x) => `<p>${x}</p>`).join("")}</div>
     <div class="parte"><h3>Preparada por</h3>
       <div class="nombre">${esc(negocio)}</div>${contacto.map((x) => `<p>${x}</p>`).join("")}</div>
   </section>
@@ -262,6 +270,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   <section class="resumen">
     <div>
       <div class="letras">Son: <b>${esc(numeroALetras(t.total).replace(/^./, (x) => x.toUpperCase()))} m/cte.</b></div>
+      <div class="vigencia">⏳ Esta propuesta es válida por <b>${dias} ${dias === 1 ? "día" : "días"}</b>, hasta el <b>${fechaLarga(vence)}</b>. Después de esa fecha los valores pueden cambiar.</div>
       ${t.obsequios ? `<div class="ahorro">🎁 Incluye obsequios por ${pesos(t.obsequios)}: usted no los paga.</div>` : ""}
       ${cot.notas ? `<div class="obs"><b>Observaciones:</b><br>${parrafos(cot.notas)}</div>` : ""}
     </div>
