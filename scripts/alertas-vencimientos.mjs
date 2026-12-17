@@ -55,7 +55,7 @@ const yaAvisado = new Set(enviadas.map((a) => `${a.tramite_id}:${a.tipo_alerta}`
 if (ajustes.agradecer_clientes) {
   const desde = new Date(Date.now() - 3 * 864e5).toISOString();
   const finalizados = await rest(
-    "tramites?select=id,referencia,fecha_vencimiento,clientes!inner(nombre,email,recibir_avisos,activo)," +
+    "tramites?select=id,referencia,fecha_vencimiento,clientes!inner(nombre,nombre1,email,recibir_avisos,activo)," +
       "servicios(nombre,lineas(nombre)),establecimientos(nombre)" +
       `&estado=eq.finalizado&finalizado_en=gte.${encodeURIComponent(desde)}`);
   const agradecidos = [];
@@ -64,7 +64,7 @@ if (ajustes.agradecer_clientes) {
     const c = t.clientes;
     if (!c.email || c.recibir_avisos === false || c.activo === false) continue;
     const correo = correoFinalizado({
-      cliente: c.nombre, servicio: t.servicios.nombre, linea: t.servicios.lineas?.nombre ?? "",
+      cliente: c.nombre, cliente_nombre1: c.nombre1, servicio: t.servicios.nombre, linea: t.servicios.lineas?.nombre ?? "",
       referencia: t.referencia, fecha_vencimiento: t.fecha_vencimiento, establecimiento: t.establecimientos?.nombre,
     }, ajustes);
     if (await enviar({ to: [c.email], ...correo, ...(ajustes.correo_respuesta ? { reply_to: ajustes.correo_respuesta } : {}) }))
