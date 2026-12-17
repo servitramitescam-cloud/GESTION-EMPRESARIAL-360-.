@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // Los módulos propios se cargan con la misma versión que app.js para no usar copias viejas del navegador.
 const VERSION = new URL(import.meta.url).search;
 const { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } = await import("./config.js" + VERSION);
-const { htmlCotizacion, calcularTotales, pesos, sumarDias, fechaLarga, FUENTES } = await import("./cotizacion-doc.js" + VERSION);
+const { htmlCotizacion, calcularTotales, pesos, sumarDias, sumarDiasHabiles, fechaLarga, FUENTES } = await import("./cotizacion-doc.js" + VERSION);
 
 // Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
@@ -1258,7 +1258,7 @@ $("#previa-imprimir").addEventListener("click", () => {
 const EST_COT = { borrador: "Borrador", enviada: "Enviada", aceptada: "Aceptada", rechazada: "Rechazada", vencida: "Vencida" };
 const hoyBogota = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 const itemsDe = (id) => datos.cotItems.filter((i) => i.cotizacion_id === id).sort((a, b) => a.orden - b.orden);
-const venceCot = (c) => sumarDias(c.fecha, c.validez_dias);
+const venceCot = (c) => sumarDiasHabiles(c.fecha, Number(c.validez_dias) || 15);
 const estadoCot = (c) => ((c.estado === "borrador" || c.estado === "enviada") && venceCot(c) < hoyBogota() ? "vencida" : c.estado);
 const archivoCot = (c) => `Cotizacion ${c.numero} - ${c.cliente_nombre}`.replace(/[\\/:*?"<>|]/g, "");
 // Nombre con mayúscula inicial: «CARLOS PÉREZ» → «Carlos Pérez».
@@ -1421,7 +1421,7 @@ function formCotizacionVista(c = {}, itemsIni = []) {
 
       <h3 class="seccion ancho">Cotización</h3>
       <label>Fecha<input type="date" name="fecha" required value="${campo("fecha")}"></label>
-      <label>Validez (días)<input type="number" min="1" max="365" name="validez_dias" required value="${campo("validez_dias")}"></label>
+      <label>Validez (días hábiles)<input type="number" min="1" max="365" name="validez_dias" required value="${campo("validez_dias")}"></label>
       <label>Estado<select name="estado">${Object.entries(EST_COT).filter(([k]) => k !== "vencida").map(([k, t]) =>
         `<option value="${k}" ${k === v.estado ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Asunto<input name="asunto" placeholder="Ej.: Permisos de funcionamiento del local" value="${campo("asunto")}"></label>
@@ -1586,7 +1586,7 @@ async function cotizacionWhatsApp(c) {
   const negocio = datos.ajustes.nombre_negocio || NEGOCIO.nombre;
   const msg = `Hola, ${primerNombre(datos.clientes.find((x) => x.id === c.cliente_id)?.nombre1 || c.cliente_nombre)}. Te compartimos la cotización ${c.numero} de ${negocio}:\n\n` +
     its.map((i) => `• ${i.descripcion}`).join("\n") +
-    `\n\nValor total: ${pesos(c.total)}\nEsta cotización es válida por ${Number(c.validez_dias) || 15} días, hasta el ${fechaLarga(venceCot(c))}.\n\n` +
+    `\n\nValor total: ${pesos(c.total)}\nEsta cotización es válida por ${Number(c.validez_dias) || 15} días hábiles, hasta el ${fechaLarga(venceCot(c))}.\n\n` +
     `Te enviamos el PDF por aquí mismo. ¿Te ayudamos a empezar?`;
   const num = telefonoWa(c.cliente_telefono);
   window.open(`https://wa.me/${num ?? ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
@@ -1711,7 +1711,7 @@ function htmlCorreoCotizacion(c, mensaje) {
       <tr><td style="padding:16px 22px 18px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${fondo};border-radius:12px"><tr>
           <td style="padding:14px 16px;font-size:14px;color:${suave}">Valor total<br><span style="font-size:24px;font-weight:bold;color:${c1}">${pesos(c.total)}</span></td>
-          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Cotización válida por ${Number(c.validez_dias) || 15} días<br><b style="color:${texto}">hasta el ${fechaLarga(venceCot(c))}</b></td>
+          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Cotización válida por ${Number(c.validez_dias) || 15} días hábiles<br><b style="color:${texto}">hasta el ${fechaLarga(venceCot(c))}</b></td>
         </tr></table>
         ${ahorro ? `<div style="font-size:14px;color:${c2};font-weight:bold;margin-top:10px">🎁 Incluye regalos por ${pesos(ahorro)} que no pagas.</div>` : ""}
       </td></tr>
