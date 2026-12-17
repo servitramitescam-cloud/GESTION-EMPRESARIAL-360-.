@@ -1309,7 +1309,21 @@ function pintarTotalesCot() {
     <dt class="gran">Total</dt><dd class="gran">${pesos(t.total)}</dd>`;
 }
 
-function formCotizacion(c = {}, itemsIni = []) {
+// Antes de abrir una cotización se trae el catálogo actualizado (precios y tasas recién cargados).
+async function refrescarCatalogo() {
+  const [lineas, servicios, carpetas, carpetaItems] = await Promise.all([
+    todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
+    todo(() => sb.from("servicios").select("*").order("nombre")),
+    todo(() => sb.from("carpetas").select("*").order("nombre")),
+    todo(() => sb.from("carpeta_items").select("*").order("orden")),
+  ]);
+  Object.assign(datos, { lineas, servicios, carpetas, carpetaItems });
+}
+async function formCotizacion(c = {}, itemsIni = []) {
+  try { await refrescarCatalogo(); } catch (err) { console.error(err); }
+  return formCotizacionVista(c, itemsIni);
+}
+function formCotizacionVista(c = {}, itemsIni = []) {
   const a = datos.ajustes;
   const nueva = !c.id;
   const v = {
