@@ -1,5 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
+import { htmlCotizacion, calcularTotales, pesos, sumarDias, FUENTES } from "./cotizacion-doc.js";
 
 // Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
@@ -16,7 +17,7 @@ const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado:
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
 const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {},
-  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [] };
+  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [], cotizaciones: [], cotItems: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -246,7 +247,8 @@ document.addEventListener("visibilitychange", () => {
 // ---------------------------------------------------------------- datos
 async function recargar() {
   try {
-    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins, establecimientos] = await Promise.all([
+    const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins, establecimientos,
+      cotizaciones, cotItems] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
       todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
       todo(() => sb.from("servicios").select("*").order("nombre")),
@@ -256,11 +258,13 @@ async function recargar() {
       todo(() => sb.from("sugerencias").select("*").order("id")),
       todo(() => sb.from("administradores").select("*").order("email")),
       todo(() => sb.from("establecimientos").select("*").order("nombre")),
+      todo(() => sb.from("cotizaciones").select("*").order("consecutivo", { ascending: false })),
+      todo(() => sb.from("cotizacion_items").select("*").order("orden")),
     ]);
     const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
     Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
-      tiposNegocio, sugerencias, admins, establecimientos });
+      tiposNegocio, sugerencias, admins, establecimientos, cotizaciones, cotItems });
   } catch (err) {
     console.error(err);
     const { data: { session } } = await sb.auth.getSession();
@@ -276,6 +280,7 @@ async function recargar() {
   pintarResumen();
   pintarClientes();
   pintarTramites();
+  pintarCotizaciones();
   pintarCatalogo();
   pintarVentas();
   pintarAjustes();
@@ -357,6 +362,7 @@ function pintarClientes() {
         <td><div class="acciones-fila">
           <button class="btn mini" data-editar-cliente="${c.id}">Editar</button>
           <button class="btn mini" data-tramite-para="${c.id}">+ Trámite</button>
+          <button class="btn mini" data-cot-para="${c.id}">Cotizar</button>
         </div></td>
       </tr>`).join("") : `<tr><td colspan="9" class="vacio">Aún no hay clientes.</td></tr>`}
     </tbody>`;
@@ -656,7 +662,7 @@ function pintarCatalogo() {
     const servs = datos.servicios.filter((s) => s.linea_id === l.id);
     return `
       <tr class="grupo ${l.activo ? "" : "inactivo"}">
-        <td colspan="4">${esc(l.nombre)}${l.activo ? "" : " (inactiva)"}</td>
+        <td colspan="5">${esc(l.nombre)}${l.activo ? "" : " (inactiva)"}</td>
         <td><div class="acciones-fila">
           <button class="btn mini" data-editar-linea="${l.id}">Editar</button>
           <button class="btn mini" data-servicio-en="${l.id}">+ Servicio</button>
@@ -667,13 +673,14 @@ function pintarCatalogo() {
         <td style="padding-left:28px">${esc(s.nombre)}${s.activo ? "" : " (inactivo)"}</td>
         <td>${vigenciaTexto(s.vigencia_meses)}</td>
         <td>${s.vigencia_meses == null ? "—" : `${s.dias_aviso} días antes`}</td>
+        <td>${s.precio != null ? pesos(s.precio) : "—"}${Number(s.costo_terceros) ? `<small class="sutil">+ ${pesos(s.costo_terceros)} de tasas</small>` : ""}</td>
         <td>${((n) => `${n} trámite${n === 1 ? "" : "s"}`)(datos.tramites.filter((t) => t.servicio_id === s.id).length)}</td>
         <td><button class="btn mini" data-editar-servicio="${s.id}">Editar</button></td>
-      </tr>`).join("") || `<tr><td colspan="5" class="sutil" style="padding-left:28px">Sin servicios.</td></tr>`}`;
+      </tr>`).join("") || `<tr><td colspan="6" class="sutil" style="padding-left:28px">Sin servicios.</td></tr>`}`;
   }).join("");
   $("#tabla-catalogo").innerHTML = `
-    <thead><tr><th>Línea / servicio</th><th>Duración del documento</th><th>Aviso por correo</th><th>Uso</th><th></th></tr></thead>
-    <tbody>${filas || `<tr><td colspan="5" class="vacio">Aún no hay líneas.</td></tr>`}</tbody>`;
+    <thead><tr><th>Línea / servicio</th><th>Duración del documento</th><th>Aviso por correo</th><th>Precio</th><th>Uso</th><th></th></tr></thead>
+    <tbody>${filas || `<tr><td colspan="6" class="vacio">Aún no hay líneas.</td></tr>`}</tbody>`;
 }
 $("#btn-nueva-linea").addEventListener("click", () => formLinea());
 $("#btn-nuevo-servicio").addEventListener("click", () => formServicio());
@@ -706,6 +713,11 @@ function formServicio(s = {}) {
       <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses" value="${esc(noVence ? "" : s.vigencia_meses ?? datos.ajustes.vigencia_meses_defecto ?? 12)}">
         <small>12 = un año.</small></label>
       <label>Avisar por correo (días antes)<input type="number" min="0" name="dias_aviso" value="${esc(s.dias_aviso ?? datos.ajustes.dias_aviso_defecto ?? 15)}"></label>
+      <label>Precio de nuestros honorarios ($)<input type="number" min="0" step="1" name="precio" value="${esc(s.precio != null ? Math.round(s.precio) : "")}">
+        <small>Se propone al cotizar.</small></label>
+      <label>Tasas o derechos de la entidad ($)<input type="number" min="0" step="1" name="costo_terceros" value="${esc(s.costo_terceros != null ? Math.round(s.costo_terceros) : "")}">
+        <small>Opcional. Se cotiza aparte, sin IVA.</small></label>
+      <label class="ancho">Descripción para la cotización<input name="descripcion" placeholder="Ej.: Incluye revisión de documentos y radicación" value="${esc(s.descripcion)}"></label>
       <label class="check"><input type="checkbox" name="no_vence" ${noVence ? "checked" : ""}> El documento no vence</label>
       <label class="check"><input type="checkbox" name="activo" ${s.activo === false ? "" : "checked"}> Activo</label>
     </div>`,
@@ -718,6 +730,9 @@ function formServicio(s = {}) {
       linea_id: Number(f.get("linea_id")), nombre: texto(f, "nombre"),
       vigencia_meses: sinVencimiento ? null : Number(f.get("vigencia_meses")),
       dias_aviso: f.get("dias_aviso") === "" ? (datos.ajustes.dias_aviso_defecto ?? 15) : Number(f.get("dias_aviso")), activo: f.get("activo") === "on",
+      precio: f.get("precio") === "" ? null : Number(f.get("precio")),
+      costo_terceros: f.get("costo_terceros") === "" ? null : Number(f.get("costo_terceros")),
+      descripcion: texto(f, "descripcion"),
     };
     const { error } = s.id
       ? await sb.from("servicios").update(fila).eq("id", s.id)
@@ -726,6 +741,115 @@ function formServicio(s = {}) {
     aviso("Servicio guardado");
   });
 }
+
+// ---------------------------------------------------------------- catálogo desde Excel
+const XLSX_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs";
+const COLUMNAS = [
+  ["linea", "Línea"], ["servicio", "Servicio"], ["descripcion", "Descripción para la cotización"],
+  ["precio", "Honorarios ($)"], ["costo_terceros", "Tasas o derechos de la entidad ($)"],
+  ["vigencia_meses", "Duración del documento (meses)"], ["dias_aviso", "Avisar (días antes)"], ["activo", "Activo (SI/NO)"],
+];
+$("#btn-plantilla-servicios").addEventListener("click", async () => {
+  try {
+    const XLSX = await import(XLSX_URL);
+    const filas = datos.servicios.map((s) => ({
+      linea: linea(s.linea_id)?.nombre ?? "", servicio: s.nombre, descripcion: s.descripcion ?? "",
+      precio: s.precio != null ? Math.round(s.precio) : "", costo_terceros: s.costo_terceros != null ? Math.round(s.costo_terceros) : "",
+      vigencia_meses: s.vigencia_meses ?? "", dias_aviso: s.dias_aviso ?? "", activo: s.activo ? "SI" : "NO",
+    }));
+    const hoja = XLSX.utils.aoa_to_sheet([COLUMNAS.map((c) => c[1]), ...filas.map((f) => COLUMNAS.map(([k]) => f[k]))]);
+    hoja["!cols"] = [24, 40, 50, 16, 18, 18, 14, 12].map((wch) => ({ wch }));
+    const ayuda = XLSX.utils.aoa_to_sheet([
+      ["Cómo llenar la plantilla de servicios"], [""],
+      ["Línea", "Grupo del servicio (ej.: Cámara de Comercio, Bomberos, RUNT). Si no existe, se crea."],
+      ["Servicio", "Nombre del servicio tal como lo verá el cliente. Si ya existe en esa línea, se actualiza; si no, se crea."],
+      ["Descripción", "Opcional. Frase corta que sale debajo del servicio en la cotización."],
+      ["Honorarios ($)", "Lo que cobra el negocio por el servicio. Solo números, sin puntos ni signo $ (ej.: 120000)."],
+      ["Tasas o derechos ($)", "Opcional. Lo que cobra la entidad (Cámara, Bomberos…). Va aparte en la cotización y sin IVA."],
+      ["Duración (meses)", "Cada cuánto vence el documento (12 = un año). Vacío = no vence."],
+      ["Avisar (días antes)", "Con cuántos días de anticipación se avisa el vencimiento. Vacío = el valor de Ajustes."],
+      ["Activo", "SI o NO. Los servicios en NO no salen al cotizar ni al crear trámites."],
+      [""], ["No cambie los títulos de la primera fila. Para borrar un servicio, márquelo NO en Activo."],
+    ]);
+    ayuda["!cols"] = [{ wch: 22 }, { wch: 100 }];
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Servicios");
+    XLSX.utils.book_append_sheet(libro, ayuda, "Instrucciones");
+    XLSX.writeFile(libro, "plantilla-servicios.xlsx");
+  } catch (err) {
+    console.error(err);
+    aviso("No pudimos crear la plantilla. " + mensajeError(err), "error");
+  }
+});
+
+const numeroCelda = (v) => {
+  if (v === "" || v == null) return null;
+  if (typeof v === "number") return Math.round(v);
+  const d = String(v).replace(/[,.]\d{1,2}$/, "").replace(/\D/g, "");
+  return d === "" ? NaN : Number(d);
+};
+$("#archivo-servicios").addEventListener("change", async (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = "";
+  if (!archivo) return;
+  try {
+    const XLSX = await import(XLSX_URL);
+    const libro = XLSX.read(await archivo.arrayBuffer());
+    const hoja = libro.Sheets["Servicios"] ?? libro.Sheets[libro.SheetNames[0]];
+    const crudas = XLSX.utils.sheet_to_json(hoja, { defval: "" });
+    // Cada título se reconoce por su comienzo, sin importar tildes ni mayúsculas.
+    const clave = (titulo) => {
+      const t = normaliza(titulo);
+      return COLUMNAS.find(([k, nombre]) => t.startsWith(normaliza(nombre).split(" ")[0]) &&
+        (k !== "descripcion" || t.startsWith("descrip")))?.[0];
+    };
+    const errores = [];
+    const filas = [];
+    crudas.forEach((r, n) => {
+      const f = {};
+      for (const [t, v] of Object.entries(r)) { const k = clave(t); if (k) f[k] = typeof v === "string" ? v.trim() : v; }
+      if (!f.linea && !f.servicio) return;
+      const fila = n + 2;
+      if (!f.linea || !f.servicio) return errores.push(`Fila ${fila}: falta la línea o el servicio.`);
+      const precio = numeroCelda(f.precio), terceros = numeroCelda(f.costo_terceros);
+      const meses = numeroCelda(f.vigencia_meses), dias = numeroCelda(f.dias_aviso);
+      if ([precio, terceros, meses, dias].some(Number.isNaN)) return errores.push(`Fila ${fila} (${f.servicio}): hay un valor que no es un número.`);
+      if (meses === 0) return errores.push(`Fila ${fila} (${f.servicio}): la duración debe ser mayor que 0 o quedar vacía.`);
+      filas.push({ linea: String(f.linea).replace(/\s+/g, " "), nombre: String(f.servicio).replace(/\s+/g, " "),
+        descripcion: f.descripcion ? String(f.descripcion) : null, precio, costo_terceros: terceros, vigencia_meses: meses,
+        dias_aviso: dias ?? (datos.ajustes.dias_aviso_defecto ?? 15),
+        activo: !/^(no|n|0|false)$/i.test(normaliza(f.activo ?? "")) });
+    });
+    if (!filas.length) return aviso(errores[0] ?? "El archivo no tiene servicios. Use la plantilla descargada.", "advertencia");
+    const buscaLinea = (nombre) => datos.lineas.find((l) => normaliza(l.nombre) === normaliza(nombre));
+    const existente = (f) => { const l = buscaLinea(f.linea); return l && datos.servicios.find((s) => s.linea_id === l.id && normaliza(s.nombre) === normaliza(f.nombre)); };
+    const lineasNuevas = [...new Map(filas.filter((f) => !buscaLinea(f.linea)).map((f) => [normaliza(f.linea), f.linea])).values()];
+    const nAct = filas.filter(existente).length;
+    if (!(await confirmar(`Se ${filas.length - nAct === 1 ? "creará 1 servicio" : `crearán ${filas.length - nAct} servicios`}, ` +
+      `se ${nAct === 1 ? "actualizará 1" : `actualizarán ${nAct}`}` + (lineasNuevas.length ? ` y se agregarán ${lineasNuevas.length} línea(s) nueva(s): ${lineasNuevas.join(", ")}` : "") + "." +
+      (errores.length ? ` ${errores.length} fila(s) no se cargarán: ${errores.slice(0, 3).join(" ")}${errores.length > 3 ? " …" : ""}` : ""),
+      { titulo: "¿Cargar los servicios?", boton: "Sí, cargar" }))) return;
+    let orden = Math.max(0, ...datos.lineas.map((l) => l.orden ?? 0));
+    if (lineasNuevas.length) {
+      const { error } = await sb.from("lineas").insert(lineasNuevas.map((nombre) => ({ nombre, orden: ++orden })));
+      if (error) throw error;
+      datos.lineas = await todo(() => sb.from("lineas").select("*").order("orden").order("nombre"));
+    }
+    for (const f of filas) {
+      const { linea: nombreLinea, ...resto } = f;
+      const fila = { ...resto, linea_id: buscaLinea(nombreLinea).id };
+      const s = existente(f);
+      const { error } = s ? await sb.from("servicios").update(fila).eq("id", s.id) : await sb.from("servicios").insert(fila);
+      if (error) throw error;
+    }
+    aviso(`Listo: ${filas.length} servicio(s) cargado(s).` + (errores.length ? ` ${errores.length} fila(s) con errores no se cargaron.` : ""));
+    if (errores.length) console.warn(errores);
+  } catch (err) {
+    console.error(err);
+    aviso("No pudimos leer el archivo. Use la plantilla descargada (Excel .xlsx). " + mensajeError(err), "error");
+  }
+  await recargar();
+});
 
 // ---------------------------------------------------------------- ventas
 function pintarVentas() {
@@ -805,6 +929,7 @@ function pintarAjustes() {
     if (el.type === "checkbox") el.checked = !!a[el.name];
     else el.value = a[el.name] ?? "";
   }
+  pintarMuestraMarca();
 }
 $("#form-ajustes").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -818,12 +943,390 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
     vigencia_meses_defecto: Number(f.get("vigencia_meses_defecto")),
     dias_aviso_defecto: Number(f.get("dias_aviso_defecto")),
     minutos_inactividad: Number(f.get("minutos_inactividad")) || 15,
+    color_principal: f.get("color_principal"), color_secundario: f.get("color_secundario"), color_acento: f.get("color_acento"),
+    fuente: f.get("fuente"), logo_imagen: texto(f, "logo_imagen"), lema: texto(f, "lema"),
+    nit_negocio: texto(f, "nit_negocio"), correo_negocio: texto(f, "correo_negocio"), cot_estilo: f.get("cot_estilo") || "banda",
+    cot_prefijo: (texto(f, "cot_prefijo") ?? "COT").toUpperCase(), cot_validez_dias: Number(f.get("cot_validez_dias")) || 15,
+    cot_iva_pct: Number(f.get("cot_iva_pct")) || 0, cot_introduccion: texto(f, "cot_introduccion"),
+    cot_forma_pago: texto(f, "cot_forma_pago"), cot_condiciones: texto(f, "cot_condiciones"),
+    cot_firma_nombre: texto(f, "cot_firma_nombre"), cot_firma_cargo: texto(f, "cot_firma_cargo"), cot_pie: texto(f, "cot_pie"),
   };
   const { error } = await sb.from("ajustes").upsert({ id: 1, ...fila });
   if (error) return (console.error(error), aviso(mensajeError(error), "error"));
   aviso("Ajustes guardados");
   await recargar();
 });
+
+// ---------------------------------------------------------------- identidad de las cotizaciones (logo, colores, letra)
+// Solo cambia el documento de la cotización: el panel y los correos conservan su azul.
+const LOGO_WEB = new URL("../images/logo.png", location.href).href;
+$("#form-ajustes").fuente.innerHTML = FUENTES.map((f) => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join("");
+function pintarMuestraMarca() {
+  const f = $("#form-ajustes");
+  $("#logo-muestra").src = f.logo_imagen.value || LOGO_WEB;
+  f.querySelectorAll(".color").forEach((c) => (c.querySelector("code").textContent = c.querySelector("input").value));
+}
+$("#form-ajustes").addEventListener("input", (e) => { if (e.target.type === "color") pintarMuestraMarca(); });
+$("#logo-quitar").addEventListener("click", () => { $("#form-ajustes").logo_imagen.value = ""; pintarMuestraMarca(); });
+$("#logo-archivo").addEventListener("change", async (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = "";
+  if (!archivo) return;
+  if (!/^image\//.test(archivo.type)) return aviso("Elija una imagen PNG, JPG, WEBP o SVG.", "advertencia");
+  try {
+    $("#form-ajustes").logo_imagen.value = await reducirImagen(archivo, 480);
+    pintarMuestraMarca();
+    aviso("Logo listo. Pulse «Guardar ajustes» para aplicarlo.", "info");
+  } catch (err) {
+    console.error(err);
+    aviso("No pudimos leer esa imagen. Pruebe con otro archivo PNG o JPG.", "error");
+  }
+});
+// Reduce el logo a un tamaño liviano (máx. 480 px) y lo guarda como PNG (conserva la transparencia).
+function reducirImagen(archivo, max) {
+  return new Promise((ok, falla) => {
+    const url = URL.createObjectURL(archivo);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth || max, img.naturalHeight || max));
+      const c = document.createElement("canvas");
+      c.width = Math.round((img.naturalWidth || max) * k);
+      c.height = Math.round((img.naturalHeight || max) * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/png"));
+    };
+    img.onerror = () => (URL.revokeObjectURL(url), falla(new Error("imagen")));
+    img.src = url;
+  });
+}
+// Ajustes tal como están escritos en el formulario (aunque no se hayan guardado).
+function ajustesDelFormulario() {
+  const a = { ...datos.ajustes };
+  for (const el of $("#form-ajustes").elements) {
+    if (!el.name) continue;
+    a[el.name] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  return a;
+}
+$("#btn-ejemplo-cot").addEventListener("click", () => {
+  const a = ajustesDelFormulario();
+  const conPrecio = datos.servicios.filter((s) => s.activo && Number(s.precio) > 0).slice(0, 3);
+  const items = conPrecio.length ? conPrecio.flatMap((s, n) => [
+    { tipo: "honorarios", descripcion: s.nombre, detalle: s.descripcion, cantidad: 1, valor_unitario: s.precio, orden: n },
+    ...(Number(s.costo_terceros) ? [{ tipo: "terceros", descripcion: `Derechos y tasas · ${s.nombre}`, cantidad: 1, valor_unitario: s.costo_terceros, orden: 50 + n }] : []),
+  ]) : [
+    { tipo: "honorarios", descripcion: "Renovación de matrícula mercantil", detalle: "Revisión de documentos, diligenciamiento y radicación.", cantidad: 1, valor_unitario: 120000 },
+    { tipo: "honorarios", descripcion: "Certificado de bomberos", detalle: "Acompañamiento en la visita de inspección.", cantidad: 1, valor_unitario: 90000 },
+    { tipo: "terceros", descripcion: "Derechos de renovación · Cámara de Comercio", cantidad: 1, valor_unitario: 350000 },
+  ];
+  const hoy = hoyBogota();
+  verDocumento("Cotización de ejemplo", htmlCotizacion({
+    numero: `${(a.cot_prefijo || "COT").toUpperCase()}-${hoy.slice(0, 4)}-0001`, fecha: hoy, validez_dias: a.cot_validez_dias || 15,
+    estado: "borrador", cliente_nombre: "CLIENTE DE EJEMPLO S.A.S.", cliente_documento: "NIT 900123456-7",
+    cliente_telefono: "300 123 4567", cliente_email: "cliente@ejemplo.com", cliente_direccion: "CALLE 10 # 20-30, BOGOTÁ D.C.",
+    asunto: "Puesta al día de los permisos de su establecimiento", iva_pct: Number(a.cot_iva_pct) || 0, descuento: 0,
+  }, items, a, { logoDefecto: LOGO_WEB }), "Cotizacion de ejemplo");
+});
+
+// ---------------------------------------------------------------- vista previa / PDF
+let tituloPdf = "";
+function verDocumento(titulo, html, archivo) {
+  $("#previa-titulo").textContent = titulo;
+  tituloPdf = archivo || titulo;
+  $("#previa-marco").srcdoc = html;
+  $("#vista-previa").showModal();
+}
+$("#previa-x").addEventListener("click", () => $("#vista-previa").close());
+$("#previa-imprimir").addEventListener("click", () => {
+  // El nombre del PDF sale del título de la página: se cambia un momento mientras se imprime.
+  const antes = document.title;
+  document.title = tituloPdf;
+  const w = $("#previa-marco").contentWindow;
+  w.document.title = tituloPdf;
+  w.focus();
+  w.print();
+  setTimeout(() => (document.title = antes), 1000);
+});
+
+// ---------------------------------------------------------------- cotizaciones
+const EST_COT = { borrador: "Borrador", enviada: "Enviada", aceptada: "Aceptada", rechazada: "Rechazada", vencida: "Vencida" };
+const hoyBogota = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+const itemsDe = (id) => datos.cotItems.filter((i) => i.cotizacion_id === id).sort((a, b) => a.orden - b.orden);
+const venceCot = (c) => sumarDias(c.fecha, c.validez_dias);
+const estadoCot = (c) => ((c.estado === "borrador" || c.estado === "enviada") && venceCot(c) < hoyBogota() ? "vencida" : c.estado);
+const archivoCot = (c) => `Cotizacion ${c.numero} - ${c.cliente_nombre}`.replace(/[\\/:*?"<>|]/g, "");
+const primerNombre = (n) => ((p) => p.charAt(0) + p.slice(1).toLowerCase())(String(n ?? "").trim().split(/\s+/)[0] || "");
+
+function pintarCotizaciones() {
+  const lista = datos.cotizaciones;
+  const abiertas = lista.filter((c) => ["borrador", "enviada"].includes(estadoCot(c)));
+  const mes = hoyBogota().slice(0, 7);
+  $("#kpi-cot-abiertas").textContent = abiertas.length;
+  $("#kpi-cot-aceptadas").textContent = lista.filter((c) => c.estado === "aceptada" &&
+    new Date(c.actualizado_en).toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 7) === mes).length;
+  $("#kpi-cot-valor").textContent = pesos(abiertas.reduce((a, c) => a + Number(c.total), 0));
+
+  const q = normaliza($("#buscar-cotizacion").value);
+  const est = $("#filtro-cotizacion").value;
+  const filas = lista.filter((c) => (!est || estadoCot(c) === est) && (!q ||
+    normaliza([c.numero, c.cliente_nombre, c.cliente_documento, ...itemsDe(c.id).map((i) => i.descripcion)].join(" ")).includes(q)));
+  $("#tabla-cotizaciones").innerHTML = `
+    <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Servicios</th><th class="der">Total</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${filas.length ? filas.map((c) => {
+      const its = itemsDe(c.id).filter((i) => i.tipo !== "terceros");
+      const e = estadoCot(c);
+      const puedeTramites = c.estado === "aceptada" && !c.tramites_creados && c.cliente_id && its.some((i) => i.servicio_id);
+      return `
+      <tr>
+        <td style="white-space:nowrap"><b>${esc(c.numero)}</b></td>
+        <td>${fecha(c.fecha)}<small class="sutil">Vence ${fecha(venceCot(c))}</small></td>
+        <td>${esc(c.cliente_nombre)}${c.cliente_id ? "" : `<small class="sutil">Prospecto</small>`}</td>
+        <td>${esc(its[0]?.descripcion ?? "—")}${its.length > 1 ? `<small class="sutil">y ${its.length - 1} más</small>` : ""}</td>
+        <td class="dinero">${pesos(c.total)}</td>
+        <td><span class="chip ${e}">${EST_COT[e]}</span>${c.tramites_creados ? `<small class="sutil">Trámites creados</small>` : ""}</td>
+        <td><div class="acciones-fila">
+          <button class="btn mini" data-pdf-cot="${c.id}" title="Ver y descargar en PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+          <button class="btn mini wa" data-wa-cot="${c.id}" title="Enviar por WhatsApp"></button>
+          <button class="btn mini" data-editar-cot="${c.id}">Abrir</button>
+          <button class="btn mini" data-duplicar-cot="${c.id}" title="Crear una copia">Duplicar</button>
+          ${puedeTramites ? `<button class="btn mini primario" data-tramites-cot="${c.id}">Crear trámites</button>` : ""}
+        </div></td>
+      </tr>`; }).join("") : `<tr><td colspan="7" class="vacio">${lista.length ? "No hay cotizaciones en este filtro." : "Aún no hay cotizaciones. Cree la primera con «+ Nueva cotización»."}</td></tr>`}
+    </tbody>`;
+}
+$("#buscar-cotizacion").addEventListener("input", pintarCotizaciones);
+$("#filtro-cotizacion").addEventListener("change", pintarCotizaciones);
+$("#btn-nueva-cotizacion").addEventListener("click", () => formCotizacion());
+
+function verCotizacion(c) {
+  verDocumento(`Cotización ${c.numero}`, htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }), archivoCot(c));
+}
+
+// Servicios del catálogo con su precio, agrupados por línea.
+function opcionesServicioCot(sel) {
+  return datos.lineas.map((l) => {
+    const ops = datos.servicios.filter((s) => s.linea_id === l.id && (s.activo || s.id === sel));
+    if (!ops.length) return "";
+    return `<optgroup label="${esc(l.nombre)}">${ops.map((s) => `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.nombre)}${
+      s.precio != null ? " · " + pesos(s.precio) : ""}</option>`).join("")}</optgroup>`;
+  }).join("");
+}
+
+function filaItem(i = {}) {
+  const div = document.createElement("div");
+  div.className = "item " + (i.tipo || "honorarios");
+  div.innerHTML = `
+    <select name="servicio_id" aria-label="Servicio del catálogo"><option value="">— Escribir a mano —</option>${opcionesServicioCot(i.servicio_id)}</select>
+    <div class="desc"><input name="descripcion" required placeholder="Descripción *" aria-label="Descripción">
+      <input name="detalle" placeholder="Detalle (opcional)" aria-label="Detalle"></div>
+    <select name="tipo" aria-label="Tipo"><option value="honorarios">Honorarios</option><option value="terceros">Tasa / derecho</option></select>
+    <input name="cantidad" type="number" min="0.01" step="any" required aria-label="Cantidad">
+    <input name="valor_unitario" type="number" min="0" step="1" required aria-label="Valor unitario" placeholder="$">
+    <div class="subtotal"></div>
+    <button type="button" class="btn icono" data-quitar-item title="Quitar"><i class="fa-solid fa-trash-can"></i></button>`;
+  div.querySelector("[name=descripcion]").value = i.descripcion ?? "";
+  div.querySelector("[name=detalle]").value = i.detalle ?? "";
+  div.querySelector("[name=tipo]").value = i.tipo || "honorarios";
+  div.querySelector("[name=cantidad]").value = i.cantidad ?? 1;
+  div.querySelector("[name=valor_unitario]").value = i.valor_unitario != null ? Math.round(i.valor_unitario) : "";
+  return div;
+}
+function leerItems() {
+  return [...document.querySelectorAll("#items-lista .item")].map((d, n) => {
+    const v = (k) => d.querySelector(`[name=${k}]`).value;
+    return { orden: n + 1, servicio_id: v("servicio_id") ? Number(v("servicio_id")) : null, tipo: v("tipo"),
+      descripcion: v("descripcion").trim(), detalle: v("detalle").trim() || null,
+      cantidad: Number(v("cantidad")) || 0, valor_unitario: Number(v("valor_unitario")) || 0 };
+  });
+}
+function pintarTotalesCot() {
+  const form = $("#modal-form");
+  const items = leerItems();
+  document.querySelectorAll("#items-lista .item").forEach((d, n) => {
+    d.querySelector(".subtotal").textContent = pesos(items[n].cantidad * items[n].valor_unitario);
+    d.className = "item " + items[n].tipo;
+  });
+  const t = calcularTotales(items, form.iva_pct.value, form.descuento.value);
+  $("#cot-totales").innerHTML = `
+    <dt>Honorarios</dt><dd>${pesos(t.honorarios)}</dd>
+    ${t.descuento ? `<dt>Descuento</dt><dd>− ${pesos(t.descuento)}</dd>` : ""}
+    ${Number(form.iva_pct.value) ? `<dt>IVA ${Number(form.iva_pct.value)} %</dt><dd>${pesos(t.iva)}</dd>` : ""}
+    ${t.terceros ? `<dt>Tasas y derechos</dt><dd>${pesos(t.terceros)}</dd>` : ""}
+    <dt class="gran">Total</dt><dd class="gran">${pesos(t.total)}</dd>`;
+}
+
+function formCotizacion(c = {}, itemsIni = []) {
+  const a = datos.ajustes;
+  const nueva = !c.id;
+  const v = {
+    fecha: hoyBogota(), validez_dias: a.cot_validez_dias ?? 15, estado: "borrador", iva_pct: a.cot_iva_pct ?? 0, descuento: 0,
+    introduccion: a.cot_introduccion, condiciones: a.cot_condiciones, forma_pago: a.cot_forma_pago, ...c,
+  };
+  const opCli = datos.clientes.filter((x) => x.activo || x.id === v.cliente_id).map((x) =>
+    `<option value="${x.id}" ${x.id === v.cliente_id ? "selected" : ""}>${esc(x.nombre)}${x.documento ? " · " + esc(x.documento) : ""}</option>`).join("");
+  const campo = (k) => esc(v[k] ?? "");
+  abrirModal(nueva ? "Nueva cotización" : `Cotización ${c.numero}`, `
+    <div class="rejilla">
+      <h3 class="seccion ancho">Cliente</h3>
+      <label class="ancho">Cliente<select name="cliente_id"><option value="">— Cliente nuevo o prospecto (escribir los datos) —</option>${opCli}</select></label>
+      <label class="ancho">Establecimiento<select name="establecimiento_id"></select></label>
+      <label class="ancho">Nombre o razón social *<input name="cliente_nombre" required class="mayus" value="${campo("cliente_nombre")}"></label>
+      <label>Documento<input name="cliente_documento" value="${campo("cliente_documento")}"></label>
+      <label>Celular / WhatsApp<input name="cliente_telefono" inputmode="tel" value="${campo("cliente_telefono")}"></label>
+      <label>Correo<input name="cliente_email" type="email" value="${campo("cliente_email")}"></label>
+      <label>Dirección<input name="cliente_direccion" class="mayus" value="${campo("cliente_direccion")}"></label>
+
+      <h3 class="seccion ancho">Cotización</h3>
+      <label>Fecha<input type="date" name="fecha" required value="${campo("fecha")}"></label>
+      <label>Validez (días)<input type="number" min="1" max="365" name="validez_dias" required value="${campo("validez_dias")}"></label>
+      <label>Estado<select name="estado">${Object.entries(EST_COT).filter(([k]) => k !== "vencida").map(([k, t]) =>
+        `<option value="${k}" ${k === v.estado ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Asunto<input name="asunto" placeholder="Ej.: Permisos de funcionamiento del local" value="${campo("asunto")}"></label>
+
+      <h3 class="seccion ancho">Servicios</h3>
+      <div class="ancho items-editor">
+        <div class="item-cab"><span>Servicio del catálogo</span><span>Descripción</span><span>Tipo</span><span>Cant.</span><span>Valor unitario</span><span style="text-align:right">Total</span><span></span></div>
+        <div id="items-lista"></div>
+        <div class="items-acciones">
+          <button type="button" class="btn mini" id="item-agregar">+ Agregar servicio</button>
+          <button type="button" class="btn mini" id="item-tercero">+ Tasa o derecho de una entidad</button>
+        </div>
+      </div>
+      <div class="ancho totales-cot">
+        <div class="campos">
+          <label>Descuento sobre honorarios ($)<input type="number" min="0" step="1" name="descuento" value="${esc(Math.round(v.descuento || 0))}"></label>
+          <label>IVA sobre honorarios (%)<input type="number" min="0" max="100" step="0.01" name="iva_pct" value="${esc(Number(v.iva_pct) || 0)}"></label>
+          <p class="sutil" style="grid-column:1/-1;margin:0">Las tasas y derechos de las entidades se cobran tal cual: sin IVA ni descuento.</p>
+        </div>
+        <dl id="cot-totales"></dl>
+      </div>
+
+      <h3 class="seccion ancho">Textos de la cotización</h3>
+      <label class="ancho">Presentación<textarea name="introduccion" rows="2">${campo("introduccion")}</textarea></label>
+      <label class="ancho">Observaciones para el cliente<textarea name="notas" rows="2">${campo("notas")}</textarea></label>
+      <label class="ancho">Forma de pago<textarea name="forma_pago" rows="2">${campo("forma_pago")}</textarea></label>
+      <label class="ancho">Condiciones<textarea name="condiciones" rows="3">${campo("condiciones")}</textarea></label>
+      <label class="ancho">Notas internas (no salen en el PDF)<textarea name="notas_internas" rows="2">${campo("notas_internas")}</textarea></label>
+    </div>`,
+  async (f) => {
+    const items = leerItems();
+    if (!items.length) throw new Validacion("Agregue al menos un servicio a la cotización.");
+    const telefono = celularNormalizado(f.get("cliente_telefono"));
+    const cab = {
+      id: c.id ?? null,
+      cliente_id: f.get("cliente_id") ? Number(f.get("cliente_id")) : null,
+      establecimiento_id: f.get("establecimiento_id") ? Number(f.get("establecimiento_id")) : null,
+      cliente_nombre: (texto(f, "cliente_nombre") ?? "").replace(/\s+/g, " ").toUpperCase(),
+      cliente_documento: texto(f, "cliente_documento"), cliente_telefono: telefono || null,
+      cliente_email: texto(f, "cliente_email")?.toLowerCase() ?? null,
+      cliente_direccion: texto(f, "cliente_direccion")?.toUpperCase() ?? null,
+      fecha: f.get("fecha"), validez_dias: Number(f.get("validez_dias")) || 15, estado: f.get("estado"),
+      asunto: texto(f, "asunto"), introduccion: texto(f, "introduccion"), notas: texto(f, "notas"),
+      forma_pago: texto(f, "forma_pago"), condiciones: texto(f, "condiciones"), notas_internas: texto(f, "notas_internas"),
+      iva_pct: Number(f.get("iva_pct")) || 0, descuento: Number(f.get("descuento")) || 0,
+    };
+    const { data: idGuardado, error } = await sb.rpc("guardar_cotizacion", { cab, items });
+    if (error) throw error;
+    aviso(nueva ? "Cotización creada" : "Cotización guardada");
+    // Al terminar, se muestra el documento listo para descargar.
+    return () => { const g = datos.cotizaciones.find((x) => x.id === idGuardado); if (g) verCotizacion(g); };
+  }, { ancha: true });
+
+  const form = $("#modal-form");
+  const listaItems = $("#items-lista");
+  const agregar = (i) => { listaItems.append(filaItem(i)); pintarTotalesCot(); };
+  (itemsIni.length ? itemsIni : [{}]).forEach((i) => listaItems.append(filaItem(i)));
+  pintarTotalesCot();
+
+  const pintarEst = () => {
+    const cid = Number(form.cliente_id.value);
+    form.establecimiento_id.innerHTML = `<option value="">— General del cliente —</option>` + datos.establecimientos
+      .filter((e) => e.cliente_id === cid && (e.activo || e.id === v.establecimiento_id)).map((e) =>
+      `<option value="${e.id}" ${e.id === v.establecimiento_id ? "selected" : ""}>${esc(e.nombre)}${e.direccion ? " · " + esc(e.direccion) : ""}</option>`).join("");
+    form.establecimiento_id.closest("label").hidden = !cid;
+  };
+  pintarEst();
+  form.cliente_id.addEventListener("change", () => {
+    pintarEst();
+    const x = datos.clientes.find((k) => k.id === Number(form.cliente_id.value));
+    if (!x) return;
+    form.cliente_nombre.value = x.nombre ?? "";
+    form.cliente_documento.value = x.documento ? `${x.tipo_documento} ${x.documento}` : "";
+    form.cliente_telefono.value = x.telefono ?? "";
+    form.cliente_email.value = x.email ?? "";
+    form.cliente_direccion.value = [x.direccion, x.ciudad].filter(Boolean).join(", ");
+  });
+  form.establecimiento_id.addEventListener("change", () => {
+    const e = datos.establecimientos.find((k) => k.id === Number(form.establecimiento_id.value));
+    if (e?.direccion) form.cliente_direccion.value = [e.direccion, e.ciudad].filter(Boolean).join(", ");
+  });
+  $("#item-agregar").addEventListener("click", () => agregar({}));
+  $("#item-tercero").addEventListener("click", () => agregar({ tipo: "terceros", descripcion: "Derechos y tasas · " }));
+  form.descuento.addEventListener("input", pintarTotalesCot);
+  form.iva_pct.addEventListener("input", pintarTotalesCot);
+  listaItems.addEventListener("input", pintarTotalesCot);
+  listaItems.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-quitar-item]")) return;
+    e.target.closest(".item").remove();
+    pintarTotalesCot();
+  });
+  // Al elegir un servicio del catálogo se llenan la descripción y el precio, y se agregan sus tasas si las tiene.
+  listaItems.addEventListener("change", (e) => {
+    if (e.target.name !== "servicio_id") return;
+    const fila = e.target.closest(".item");
+    const s = servicio(Number(e.target.value));
+    if (!s) return;
+    fila.querySelector("[name=descripcion]").value = fila.querySelector("[name=tipo]").value === "terceros"
+      ? `Derechos y tasas · ${s.nombre}` : s.nombre;
+    fila.querySelector("[name=detalle]").value = fila.querySelector("[name=tipo]").value === "terceros" ? "" : s.descripcion ?? "";
+    const precio = fila.querySelector("[name=tipo]").value === "terceros" ? s.costo_terceros : s.precio;
+    if (precio != null) fila.querySelector("[name=valor_unitario]").value = Math.round(precio);
+    if (fila.querySelector("[name=tipo]").value !== "terceros" && Number(s.costo_terceros) > 0 &&
+      !leerItems().some((i) => i.tipo === "terceros" && i.servicio_id === s.id)) {
+      const t = filaItem({ tipo: "terceros", servicio_id: s.id, descripcion: `Derechos y tasas · ${s.nombre}`, valor_unitario: s.costo_terceros });
+      fila.after(t);
+    }
+    pintarTotalesCot();
+  });
+}
+
+function duplicarCotizacion(c) {
+  const { id, numero, consecutivo, creado_en, actualizado_en, tramites_creados, ...resto } = c;
+  formCotizacion({ ...resto, estado: "borrador", fecha: hoyBogota() },
+    itemsDe(c.id).map(({ id: _i, cotizacion_id: _c, ...i }) => i));
+}
+
+async function cotizacionWhatsApp(c) {
+  const its = itemsDe(c.id).filter((i) => i.tipo !== "terceros");
+  const negocio = datos.ajustes.nombre_negocio || NEGOCIO.nombre;
+  const msg = `Hola, ${primerNombre(c.cliente_nombre)}. Te compartimos la cotización ${c.numero} de ${negocio}:\n\n` +
+    its.map((i) => `• ${i.descripcion}`).join("\n") +
+    `\n\nValor total: ${pesos(c.total)}\nVálida hasta el ${fecha(venceCot(c))}.\n\n` +
+    `Te enviamos el PDF por aquí mismo. ¿Te ayudamos a empezar?`;
+  const num = telefonoWa(c.cliente_telefono);
+  window.open(`https://wa.me/${num ?? ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  aviso("Se abrió WhatsApp con el mensaje. Recuerde adjuntar el PDF (botón «PDF» → Descargar).", "info");
+  if (c.estado === "borrador") {
+    const { error } = await sb.from("cotizaciones").update({ estado: "enviada" }).eq("id", c.id);
+    if (error) console.error(error);
+    await recargar();
+  }
+}
+
+async function tramitesDesdeCotizacion(c) {
+  const servs = [...new Set(itemsDe(c.id).filter((i) => i.servicio_id && i.tipo !== "terceros").map((i) => i.servicio_id))];
+  if (!(await confirmar(`Se crearán ${servs.length} trámite${servs.length === 1 ? "" : "s"} «En proceso» para ${c.cliente_nombre}: ` +
+    servs.map((id) => servicio(id)?.nombre).join(", ") + ".", { titulo: "¿Crear los trámites?", boton: "Sí, crear" }))) return;
+  const filas = servs.map((servicio_id) => ({ cliente_id: c.cliente_id, servicio_id, establecimiento_id: c.establecimiento_id,
+    estado: "en_proceso", notas: `Desde la cotización ${c.numero}` }));
+  const { error } = await sb.from("tramites").insert(filas);
+  if (error) return (console.error(error), aviso(mensajeError(error), "error"));
+  const { error: e2 } = await sb.from("cotizaciones").update({ tramites_creados: true }).eq("id", c.id);
+  if (e2) console.error(e2);
+  aviso("Trámites creados. Los encuentra en la pestaña Trámites.");
+  await recargar();
+}
 
 // ---------------------------------------------------------------- administradores
 function pintarAdmins() {
@@ -885,11 +1388,19 @@ document.addEventListener("click", (e) => {
   if (d.editarTipo) formTipo(tipoNegocio(id("editarTipo")));
   if (d.sugerirA) formSugerencia({ tipo_negocio_id: d.sugerirA === "todos" ? null : id("sugerirA") });
   if (d.editarSugerencia) formSugerencia(datos.sugerencias.find((s) => s.id === id("editarSugerencia")));
+  const cot = (k) => datos.cotizaciones.find((c) => c.id === id(k));
+  if (d.editarCot) formCotizacion(cot("editarCot"), itemsDe(id("editarCot")));
+  if (d.pdfCot) verCotizacion(cot("pdfCot"));
+  if (d.waCot) cotizacionWhatsApp(cot("waCot"));
+  if (d.duplicarCot) duplicarCotizacion(cot("duplicarCot"));
+  if (d.tramitesCot) tramitesDesdeCotizacion(cot("tramitesCot"));
+  if (d.cotPara) formCotizacion({ cliente_id: id("cotPara") });
 });
 
 // ---------------------------------------------------------------- ventana
 let alGuardar = null;
-function abrirModal(titulo, html, guardar) {
+function abrirModal(titulo, html, guardar, { ancha = false } = {}) {
+  $("#modal").classList.toggle("ancha", ancha);
   $("#modal-titulo").textContent = titulo;
   $("#modal-cuerpo").innerHTML = html;
   estado("#modal-error", "");
@@ -903,9 +1414,10 @@ $("#modal-form").addEventListener("submit", async (e) => {
   const boton = $("#modal-guardar");
   boton.disabled = true;
   try {
-    await alGuardar(new FormData(e.target));
+    const despues = await alGuardar(new FormData(e.target));
     $("#modal").close();
     await recargar();
+    if (typeof despues === "function") despues();
   } catch (err) {
     console.error(err);
     estado("#modal-error", err instanceof Validacion ? err.message

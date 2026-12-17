@@ -113,3 +113,24 @@ Para ver los correos sin enviarlos: `DRY_RUN=1 DRY_RUN_DIR=previas node scripts/
 En **Ajustes → Administradores** cualquier administrador puede invitar a otra persona (le llega un correo para crear su contraseña) o quitar a otro administrador (nunca a sí mismo). Todos los administradores ven la misma información.
 
 Esto usa la función `supabase/functions/invitar-admin/index.ts`, desplegada en Supabase → Edge Functions con el nombre `invitar-admin` (con "Verify JWT" activado). Usa las claves que Supabase ya le da a cada función; no hay que configurar secretos.
+
+## Cotizaciones (16/12/2026)
+
+Pestaña **Cotizaciones** del panel: se elige un cliente (o se escriben los datos de un prospecto),
+se agregan servicios del catálogo (trae solos la descripción y el precio, y sus tasas si las tiene)
+y se guarda. Sale el documento listo para **Descargar PDF / Imprimir**.
+
+- Número consecutivo automático (ej.: `COT-2026-0001`), validez en días y estados: borrador,
+  enviada, aceptada, rechazada (y *vencida* si pasa la validez).
+- Honorarios y **tasas o derechos de las entidades** van separados: el IVA y el descuento solo
+  aplican a los honorarios. Total también en letras.
+- Botón de WhatsApp con un mensaje listo (el PDF se adjunta a mano) y botón para **crear los
+  trámites** cuando el cliente acepta.
+- **Identidad de las cotizaciones** en Ajustes: logo (se sube desde el panel), tres colores, letra, frase de la
+  marca y estilo del encabezado. Solo cambia el documento: el panel y los correos siguen en azul.
+  Por defecto, identidad rosada (morado #5b2a86, rosado #e0457b, amarillo #ffc857, letra Montserrat).
+  También los textos por defecto (presentación, forma de pago, condiciones, firma, mensaje final).
+- Precio de honorarios y tasas de referencia por servicio en **Catálogo**. Para cargar muchos a la vez:
+  **Descargar plantilla de Excel** → llenarla → **Cargar servicios desde Excel** (crea líneas y servicios
+  nuevos y actualiza los que ya existen; nunca borra).
+- La columna `cotizaciones.enlace_pago` queda reservada para un futuro botón de pago (PSE).
