@@ -1624,6 +1624,8 @@ function htmlCorreoCotizacion(c, mensaje) {
   // Los correos no muestran imágenes incrustadas: se usa el logo publicado en la web.
   const logo = /^https?:/.test(a.logo_imagen ?? "") ? a.logo_imagen : LOGO_WEB;
   const resenas = a.enlace_resenas || RESENAS_DEFECTO;
+  // Corazón con el color de la identidad (un emoji tendría su propio color).
+  const corazon = `<span style="color:${c2};font-size:18px;line-height:1">&#9829;</span>`;
   const boton = (href, txt) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>
     <td style="background:${c2};border-radius:999px"><a href="${esc(href)}" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${txt}</a></td></tr></table>`;
   const intro = mensaje
@@ -1680,13 +1682,13 @@ function htmlCorreoCotizacion(c, mensaje) {
   </td></tr>
   <tr><td style="padding:18px 32px 6px;font-size:15px;line-height:1.7;color:${texto}">
     <b style="color:${c1}">Por qué los negocios nos eligen:</b><br>
-    💜 Te acompañamos de principio a fin, sin filas ni enredos.<br>
+    ${corazon} Te acompañamos de principio a fin, sin filas ni enredos.<br>
     ⏰ Te recordamos tus vencimientos antes de que sean un problema.<br>
     🤝 Hablas siempre con las mismas personas, que ya conocen tu negocio.
   </td></tr>
   <tr><td style="padding:22px 32px 30px">
     <p style="margin:0;font-size:15px;line-height:1.6;color:${texto}">En el PDF adjunto está el detalle completo de tu cotización. Cualquier duda, por pequeña que sea, cuéntanos.</p>
-    <p style="margin:18px 0 0;font-size:16px;line-height:1.6;color:${texto}">Gracias por pensar en nosotros. Desde hoy, tu negocio también es nuestra familia. 💜</p>
+    <p style="margin:18px 0 0;font-size:16px;line-height:1.6;color:${texto}">Gracias por pensar en nosotros. Desde hoy, tu negocio también es nuestra familia. ${corazon}</p>
     <p style="margin:8px 0 0;font-size:16px;color:${texto}"><b>${esc(a.cot_firma_nombre || "Tu equipo")}</b>${a.cot_firma_nombre ? `<br><span style="font-size:14px;color:${suave}">${esc(a.cot_firma_cargo || "")}${a.cot_firma_cargo ? " · " : ""}${esc(negocio)}</span>` : ` de ${esc(negocio)}`}</p>
     <p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:${suave}">¿Ya trabajaste con nosotros? Tu opinión ayuda a otros negocios a encontrarnos:
       <a href="${esc(resenas)}" style="color:${c1};font-weight:bold">⭐ déjanos tu reseña en Google</a></p>
