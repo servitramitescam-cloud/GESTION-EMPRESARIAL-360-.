@@ -701,18 +701,23 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
       fecha_vencimiento: f.get("fecha_vencimiento") || null,
       notas: texto(f, "notas"),
     };
+    let guardado;
     if (t.id) {
-      const { error } = await sb.from("tramites").update(fila).eq("id", t.id);
+      const { data, error } = await sb.from("tramites").update(fila).eq("id", t.id).select("*").single();
       if (error) throw error;
+      guardado = data;
     } else {
-      const { data, error } = await sb.from("tramites").insert(fila).select("id").single();
+      const { data, error } = await sb.from("tramites").insert(fila).select("*").single();
       if (error) throw error;
+      guardado = data;
       if (renuevaA) {
         const { error: e2 } = await sb.from("tramites").update({ renovado_por: data.id }).eq("id", renuevaA);
         if (e2) throw e2;
       }
     }
     aviso("Trámite guardado");
+    // Recién pasó a «Finalizado»: el correo de "trámite terminado" sale ya, sin esperar a la revisión diaria.
+    if (guardado.estado === "finalizado" && t.estado !== "finalizado") avisarFinalizado(guardado);
   });
   const form = $("#modal-form");
   const pintarEst = () => {
@@ -723,6 +728,37 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
   };
   form.cliente_id.addEventListener("change", pintarEst);
   pintarEst();
+}
+
+// Correo "¡Listo! Terminamos tu trámite" (con reseña en Google, QR y redes sociales).
+// Se arma con la misma plantilla de la revisión diaria y lo envía la función enviar-finalizado.
+async function avisarFinalizado(t) {
+  if (!datos.ajustes.agradecer_clientes) return;
+  const c = datos.clientes.find((x) => x.id === t.cliente_id);
+  if (!c) return;
+  if (!c.email) return aviso(`${c.nombre} no tiene correo registrado: no se le envió el aviso de trámite terminado.`, "advertencia");
+  if (c.recibir_avisos === false) return;
+  try {
+    const { correoFinalizado } = await import("../scripts/plantillas-correo.mjs" + (window.__v || ""));
+    const s = servicio(t.servicio_id);
+    const est = (datos.establecimientos ?? []).find((e) => e.id === t.establecimiento_id);
+    const correo = correoFinalizado({
+      cliente: c.nombre, cliente_nombre1: c.nombre1, servicio: s?.nombre ?? "trámite", linea: linea(s?.linea_id)?.nombre ?? "",
+      referencia: t.referencia, fecha_vencimiento: t.fecha_vencimiento, establecimiento: est?.nombre,
+    }, datos.ajustes);
+    const { data, error } = await sb.functions.invoke("enviar-finalizado", { body: {
+      tramite_id: t.id, asunto: correo.subject, html: correo.html, texto: correo.text } });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error || msg; } catch { /* sin detalle */ }
+      throw new Error(msg);
+    }
+    if (data?.error) throw new Error(data.error);
+    if (data?.ok) aviso(`Le enviamos a ${data.para} el correo de trámite terminado.`);
+  } catch (e) {
+    console.error(e);
+    aviso("No pudimos enviar ya el correo de trámite terminado. Saldrá mañana en la revisión automática.", "advertencia");
+  }
 }
 
 // ---------------------------------------------------------------- catálogo
@@ -1473,8 +1509,16 @@ function formCotizacionVista(c = {}, itemsIni = []) {
     const { data: idGuardado, error } = await sb.rpc("guardar_cotizacion", { cab, items });
     if (error) throw error;
     aviso(nueva ? "Cotización creada" : "Cotización guardada");
-    // Al terminar, se muestra el documento listo para descargar.
-    return () => { const g = datos.cotizaciones.find((x) => x.id === idGuardado); if (g) verCotizacion(g); };
+    const recienAceptada = cab.estado === "aceptada" && c.estado !== "aceptada";
+    // Al terminar, se muestra el documento listo para descargar. Si el cliente la acaba de aceptar,
+    // se crean solos sus trámites «En proceso» (uno por servicio cotizado).
+    return async () => {
+      const g = datos.cotizaciones.find((x) => x.id === idGuardado);
+      if (g && recienAceptada && !g.tramites_creados) {
+        if (!g.cliente_id) aviso("Cotización aceptada. Para crear sus trámites, elija o registre al cliente en la cotización.", "advertencia");
+        else await tramitesDesdeCotizacion(g, { auto: true });
+      } else if (g) verCotizacion(g);
+    };
   }, { ancha: true });
 
   const form = $("#modal-form");
@@ -1779,9 +1823,10 @@ function cotizacionCorreo(c) {
   }, { boton: "Enviar" });
 }
 
-async function tramitesDesdeCotizacion(c) {
+async function tramitesDesdeCotizacion(c, { auto = false } = {}) {
   const servs = [...new Set(itemsDe(c.id).filter((i) => i.servicio_id && i.tipo !== "terceros").map((i) => i.servicio_id))];
-  if (!(await confirmar(`Se crearán ${servs.length} trámite${servs.length === 1 ? "" : "s"} «En proceso» para ${c.cliente_nombre}: ` +
+  if (!servs.length) return auto ? null : aviso("Esta cotización no tiene servicios del catálogo para convertir en trámites.", "advertencia");
+  if (!auto && !(await confirmar(`Se crearán ${servs.length} trámite${servs.length === 1 ? "" : "s"} «En proceso» para ${c.cliente_nombre}: ` +
     servs.map((id) => servicio(id)?.nombre).join(", ") + ".", { titulo: "¿Crear los trámites?", boton: "Sí, crear" }))) return;
   const filas = servs.map((servicio_id) => ({ cliente_id: c.cliente_id, servicio_id, establecimiento_id: c.establecimiento_id,
     estado: "en_proceso", notas: `Desde la cotización ${c.numero}` }));
@@ -1789,7 +1834,9 @@ async function tramitesDesdeCotizacion(c) {
   if (error) return (console.error(error), aviso(mensajeError(error), "error"));
   const { error: e2 } = await sb.from("cotizaciones").update({ tramites_creados: true }).eq("id", c.id);
   if (e2) console.error(e2);
-  aviso("Trámites creados. Los encuentra en la pestaña Trámites.");
+  aviso(auto
+    ? `¡Cotización aceptada! Creamos ${servs.length} trámite${servs.length === 1 ? "" : "s"} «En proceso» para ${c.cliente_nombre}: ${servs.map((id) => servicio(id)?.nombre).join(", ")}. Los encuentra en la pestaña Trámites.`
+    : "Trámites creados. Los encuentra en la pestaña Trámites.");
   await recargar();
 }
 
