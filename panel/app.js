@@ -1172,23 +1172,46 @@ $("#btn-ejemplo-cot").addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------- vista previa / PDF
-let tituloPdf = "";
+let tituloPdf = "", htmlPrevia = "";
 function verDocumento(titulo, html, archivo) {
   $("#previa-titulo").textContent = titulo;
   tituloPdf = archivo || titulo;
+  htmlPrevia = html;
   $("#previa-marco").srcdoc = html;
   $("#vista-previa").showModal();
 }
 $("#previa-x").addEventListener("click", () => $("#vista-previa").close());
+// Descargar: se genera el archivo PDF solo con la cotización.
+$("#previa-pdf").addEventListener("click", async () => {
+  const boton = $("#previa-pdf");
+  boton.disabled = true;
+  aviso("Preparando el PDF…", "info");
+  try {
+    const b64 = await pdfDesdeHtml(htmlPrevia);
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${tituloPdf.normalize("NFD").replace(/[\u0300-\u036f]/g, "")}.pdf` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    aviso("PDF descargado.");
+  } catch (err) {
+    console.error(err);
+    aviso(mensajeError(err), "error");
+  } finally {
+    boton.disabled = false;
+  }
+});
+// Imprimir: la cotización se abre sola en una ventana aparte, así nunca sale el panel.
 $("#previa-imprimir").addEventListener("click", () => {
-  // El nombre del PDF sale del título de la página: se cambia un momento mientras se imprime.
-  const antes = document.title;
-  document.title = tituloPdf;
-  const w = $("#previa-marco").contentWindow;
-  w.document.title = tituloPdf;
-  w.focus();
-  w.print();
-  setTimeout(() => (document.title = antes), 1000);
+  const w = window.open("", "_blank");
+  if (!w) return aviso("El navegador bloqueó la ventana de impresión. Permita ventanas emergentes o use «Descargar PDF».", "advertencia");
+  w.document.open();
+  w.document.write(htmlPrevia.replace(/<title>[^<]*<\/title>/, "").replace("</head>", `<title>${esc(tituloPdf)}</title></head>`));
+  w.document.close();
+  const imprimir = () => setTimeout(() => { w.focus(); w.print(); }, 300);
+  if (w.document.readyState === "complete") imprimir(); else w.addEventListener("load", imprimir);
 });
 
 // ---------------------------------------------------------------- cotizaciones
@@ -1529,10 +1552,14 @@ const HTML2PDF = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.
 
 // Arma el PDF (tamaño carta) de la cotización en un marco oculto y lo devuelve en base64.
 function pdfCotizacionBase64(c) {
+  return pdfDesdeHtml(htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }));
+}
+// Convierte el documento de la cotización en un PDF carta (base64), sin nada del panel.
+function pdfDesdeHtml(documento) {
   return new Promise((resolve, reject) => {
     const marco = document.createElement("iframe");
     marco.style.cssText = "position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0";
-    const html = htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }).replace("</head>",
+    const html = documento.replace("</head>",
       `<style>html,body{background:#fff!important}.hoja{margin:0!important;min-height:0!important;box-shadow:none!important;border-radius:0!important}</style></head>`);
     const fin = (err, val) => { marco.remove(); err ? reject(err) : resolve(val); };
     const limite = setTimeout(() => fin(new Error("El PDF tardó demasiado en generarse. Intente de nuevo.")), 60000);
@@ -1631,7 +1658,7 @@ function cotizacionCorreo(c) {
     const pdf = await pdfCotizacionBase64(c);
     const { data, error } = await sb.functions.invoke("enviar-cotizacion", { body: {
       cotizacion_id: c.id, para, asunto: f.get("asunto"), html: htmlCorreoCotizacion(c, (f.get("mensaje") || "").toString().trim()),
-      pdf_base64: pdf, nombre_pdf: `${archivoCot(c)}.pdf` } });
+      pdf_base64: pdf, nombre_pdf: `${archivoCot(c).normalize("NFD").replace(/[\u0300-\u036f]/g, "")}.pdf` } });
     if (error) {
       let msg = error.message;
       try { msg = (await error.context.json()).error || msg; } catch { /* sin detalle */ }
