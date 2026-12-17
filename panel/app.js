@@ -1,6 +1,8 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
-import { htmlCotizacion, calcularTotales, pesos, sumarDias, FUENTES } from "./cotizacion-doc.js";
+// Los módulos propios se cargan con la misma versión que app.js para no usar copias viejas del navegador.
+const VERSION = new URL(import.meta.url).search;
+const { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } = await import("./config.js" + VERSION);
+const { htmlCotizacion, calcularTotales, pesos, sumarDias, FUENTES } = await import("./cotizacion-doc.js" + VERSION);
 
 // Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
