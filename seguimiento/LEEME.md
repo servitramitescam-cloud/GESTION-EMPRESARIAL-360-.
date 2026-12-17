@@ -144,3 +144,11 @@ y se guarda. Sale el documento listo para **Descargar PDF / Imprimir**.
   no suma al total, y el PDF dice cuánto se regala.
 - **Precio variable**: un servicio puede marcarse con precio variable (y una nota de qué depende). Al
   elegirlo en la cotización, el panel resalta el valor y pide escribirlo para ese cliente.
+
+### Enviar la cotización por correo
+
+En la lista de cotizaciones, el botón **Correo** envía al cliente un correo con el resumen y el PDF (tamaño carta) adjunto.
+El PDF se arma en el navegador (html2pdf.js) y lo envía la función de Supabase `enviar-cotizacion`
+(`supabase/functions/enviar-cotizacion/index.ts`) por Resend, desde `cotizaciones@servitramitescamaradecomercio.com`
+con el nombre del negocio. Si en Ajustes hay correo del negocio, las respuestas llegan ahí y se envía una copia oculta.
+Una cotización en borrador pasa a «Enviada». La función necesita el secreto `RESEND_API_KEY` en Supabase → Edge Functions → Secrets.

@@ -401,3 +401,9 @@ select.mini { width: auto; min-height: 0; padding: 5px 10px; font-size: .82rem; 
 /* Nombre por partes */
 #modal-form:not(.es-nit) .req-nit, #modal-form:not(.es-nit) .solo-nit, #modal-form.es-nit .req-persona { display: none; }
 .nota-anterior { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--acento-suave); color: #7a5500; font-size: .9rem; }
+
+/* Si se imprime la página del panel (Ctrl+P), no sale la interfaz: solo un aviso. */
+@media print {
+  body > * { display: none !important; }
+  body::after { content: "Para imprimir una cotización use el botón «Descargar PDF» o «Imprimir» de la vista previa."; display: block; padding: 40px; font: 14pt sans-serif; }
+}

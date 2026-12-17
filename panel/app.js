@@ -1172,23 +1172,46 @@ $("#btn-ejemplo-cot").addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------- vista previa / PDF
-let tituloPdf = "";
+let tituloPdf = "", htmlPrevia = "";
 function verDocumento(titulo, html, archivo) {
   $("#previa-titulo").textContent = titulo;
   tituloPdf = archivo || titulo;
+  htmlPrevia = html;
   $("#previa-marco").srcdoc = html;
   $("#vista-previa").showModal();
 }
 $("#previa-x").addEventListener("click", () => $("#vista-previa").close());
+// Descargar: se genera el archivo PDF solo con la cotización.
+$("#previa-pdf").addEventListener("click", async () => {
+  const boton = $("#previa-pdf");
+  boton.disabled = true;
+  aviso("Preparando el PDF…", "info");
+  try {
+    const b64 = await pdfDesdeHtml(htmlPrevia);
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${tituloPdf.normalize("NFD").replace(/[\u0300-\u036f]/g, "")}.pdf` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    aviso("PDF descargado.");
+  } catch (err) {
+    console.error(err);
+    aviso(mensajeError(err), "error");
+  } finally {
+    boton.disabled = false;
+  }
+});
+// Imprimir: la cotización se abre sola en una ventana aparte, así nunca sale el panel.
 $("#previa-imprimir").addEventListener("click", () => {
-  // El nombre del PDF sale del título de la página: se cambia un momento mientras se imprime.
-  const antes = document.title;
-  document.title = tituloPdf;
-  const w = $("#previa-marco").contentWindow;
-  w.document.title = tituloPdf;
-  w.focus();
-  w.print();
-  setTimeout(() => (document.title = antes), 1000);
+  const w = window.open("", "_blank");
+  if (!w) return aviso("El navegador bloqueó la ventana de impresión. Permita ventanas emergentes o use «Descargar PDF».", "advertencia");
+  w.document.open();
+  w.document.write(htmlPrevia.replace(/<title>[^<]*<\/title>/, "").replace("</head>", `<title>${esc(tituloPdf)}</title></head>`));
+  w.document.close();
+  const imprimir = () => setTimeout(() => { w.focus(); w.print(); }, 300);
+  if (w.document.readyState === "complete") imprimir(); else w.addEventListener("load", imprimir);
 });
 
 // ---------------------------------------------------------------- cotizaciones
@@ -1233,6 +1256,7 @@ function pintarCotizaciones() {
         <td><div class="acciones-fila">
           <button class="btn mini" data-pdf-cot="${c.id}" title="Ver y descargar en PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
           <button class="btn mini wa" data-wa-cot="${c.id}" title="Enviar por WhatsApp"></button>
+          <button class="btn mini" data-correo-cot="${c.id}" title="Enviar por correo con el PDF adjunto"><i class="fa-solid fa-envelope"></i> Correo</button>
           <button class="btn mini" data-editar-cot="${c.id}">Abrir</button>
           <button class="btn mini" data-duplicar-cot="${c.id}" title="Crear una copia">Duplicar</button>
           ${puedeTramites ? `<button class="btn mini primario" data-tramites-cot="${c.id}">Crear trámites</button>` : ""}
@@ -1523,6 +1547,129 @@ async function cotizacionWhatsApp(c) {
   }
 }
 
+// ---------------------------------------------------------------- cotización por correo
+const HTML2PDF = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js";
+
+// Arma el PDF (tamaño carta) de la cotización en un marco oculto y lo devuelve en base64.
+function pdfCotizacionBase64(c) {
+  return pdfDesdeHtml(htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }));
+}
+// Convierte el documento de la cotización en un PDF carta (base64), sin nada del panel.
+function pdfDesdeHtml(documento) {
+  return new Promise((resolve, reject) => {
+    const marco = document.createElement("iframe");
+    marco.style.cssText = "position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0";
+    const html = documento.replace("</head>",
+      `<style>html,body{background:#fff!important}.hoja{margin:0!important;min-height:0!important;box-shadow:none!important;border-radius:0!important}</style></head>`);
+    const fin = (err, val) => { marco.remove(); err ? reject(err) : resolve(val); };
+    const limite = setTimeout(() => fin(new Error("El PDF tardó demasiado en generarse. Intente de nuevo.")), 60000);
+    marco.onload = () => {
+      const w = marco.contentWindow, doc = marco.contentDocument;
+      const sc = doc.createElement("script");
+      sc.src = HTML2PDF;
+      sc.onerror = () => { clearTimeout(limite); fin(new Error("No se pudo cargar el generador de PDF. Revise su conexión.")); };
+      sc.onload = async () => {
+        try {
+          await doc.fonts?.ready;
+          const opciones = {
+            margin: 0, image: { type: "jpeg", quality: 0.95 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+            jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
+            pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".totales", ".firma"] },
+          };
+          const worker = w.html2pdf().set(opciones).from(doc.querySelector(".hoja"));
+          const lienzo = await worker.toCanvas().get("canvas");
+          const altoIn = 8.5 * lienzo.height / lienzo.width;
+          let uri;
+          if (altoIn > 11 && altoIn <= 11 * 1.35) {
+            // Se pasa un poco de una hoja carta: se reduce para que quepa en una sola página.
+            const k = 11 / altoIn;
+            const caja = doc.createElement("div");
+            caja.style.cssText = "width:8.5in;height:11in;background:#fff;text-align:center;overflow:hidden";
+            caja.innerHTML = `<img src="${lienzo.toDataURL("image/jpeg", 0.95)}" style="width:${8.5 * k}in;height:11in;display:inline-block">`;
+            doc.body.replaceChildren(caja);
+            await new Promise((ok) => (caja.querySelector("img").complete ? ok() : (caja.querySelector("img").onload = ok)));
+            uri = await w.html2pdf().set({ ...opciones, html2canvas: { scale: 2, backgroundColor: "#ffffff" } }).from(caja).outputPdf("datauristring");
+          } else {
+            uri = await worker.outputPdf("datauristring");
+          }
+          clearTimeout(limite);
+          fin(null, uri.split(",")[1]);
+        } catch (err) { clearTimeout(limite); fin(err); }
+      };
+      doc.head.append(sc);
+    };
+    marco.srcdoc = html;
+    document.body.append(marco);
+  });
+}
+
+function htmlCorreoCotizacion(c, mensaje) {
+  const a = datos.ajustes;
+  const color = /^#[0-9a-f]{6}$/i.test(a.color_principal ?? "") ? a.color_principal : "#5b2a86";
+  const acento = /^#[0-9a-f]{6}$/i.test(a.color_secundario ?? "") ? a.color_secundario : "#e0457b";
+  const negocio = a.nombre_negocio || NEGOCIO.nombre;
+  const cli = datos.clientes.find((x) => x.id === c.cliente_id);
+  // A una empresa sin contacto registrado no se le saluda con la primera palabra de la razón social.
+  const nombre = cli ? (cli.nombre1 ? primerNombre(cli.nombre1) : "") : primerNombre(c.cliente_nombre);
+  const its = itemsDe(c.id).filter((i) => i.tipo !== "terceros");
+  const contacto = [a.whatsapp_negocio && `WhatsApp ${esc(a.whatsapp_negocio)}`, a.correo_negocio && esc(a.correo_negocio),
+    a.direccion_negocio && esc(a.direccion_negocio)].filter(Boolean).join(" · ");
+  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#f6f3f9;font-family:Arial,Helvetica,sans-serif;color:#2b2238">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f3f9;padding:24px 12px"><tr><td align="center">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">
+    <tr><td style="background:${color};padding:22px 28px;color:#ffffff;font-size:20px;font-weight:bold">${esc(negocio)}</td></tr>
+    <tr><td style="height:4px;background:${acento}"></td></tr>
+    <tr><td style="padding:26px 28px 8px;font-size:15px;line-height:1.6">
+      <p style="margin:0 0 14px">Hola${nombre ? `, ${esc(nombre)}` : ""}:</p>
+      <p style="margin:0 0 14px">${mensaje ? esc(mensaje).replace(/\n/g, "<br>") : `Gracias por pensar en nosotros. Te enviamos la cotización <b>${esc(c.numero)}</b> que preparamos para ti.`}</p>
+    </td></tr>
+    <tr><td style="padding:0 28px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eee6f3;border-radius:10px">
+        ${its.slice(0, 8).map((i) => `<tr><td style="padding:9px 14px;font-size:14px;border-bottom:1px solid #f3eef7">• ${esc(i.descripcion)}${i.obsequio ? " 🎁" : ""}</td></tr>`).join("")}
+        ${its.length > 8 ? `<tr><td style="padding:9px 14px;font-size:13px;color:#776d85">y ${its.length - 8} servicio(s) más</td></tr>` : ""}
+        <tr><td style="padding:12px 14px;font-size:16px;background:#faf7fc"><b>Valor total: ${pesos(c.total)}</b><br>
+          <span style="font-size:13px;color:#776d85">Válida hasta el ${fecha(venceCot(c))}</span></td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:18px 28px 6px;font-size:15px;line-height:1.6">
+      <p style="margin:0 0 14px">Encontrarás el detalle completo en el PDF adjunto. Si tienes preguntas o quieres empezar, solo responde este correo${a.whatsapp_negocio ? " o escríbenos por WhatsApp" : ""}.</p>
+      <p style="margin:0 0 4px">Un abrazo,<br><b>${esc(a.cot_firma_nombre || negocio)}</b></p>
+    </td></tr>
+    <tr><td style="padding:16px 28px 22px;font-size:12px;color:#8a8196;border-top:1px solid #f1ecf5">${esc(negocio)}${contacto ? `<br>${contacto}` : ""}</td></tr>
+  </table></td></tr></table></body></html>`;
+}
+
+function cotizacionCorreo(c) {
+  const cli = datos.clientes.find((x) => x.id === c.cliente_id);
+  const correo = c.cliente_email || cli?.email || "";
+  const negocio = datos.ajustes.nombre_negocio || NEGOCIO.nombre;
+  abrirModal(`Enviar ${c.numero} por correo`, `
+    <div class="rejilla">
+      <label class="ancho">Correo del cliente<input name="para" type="email" required value="${esc(correo)}" placeholder="cliente@correo.com"></label>
+      ${correo ? "" : `<p class="ancho nota-anterior">Este cliente no tiene correo registrado. Escríbalo aquí para enviarle la cotización.</p>`}
+      <label class="ancho">Asunto<input name="asunto" required value="${esc(`Cotización ${c.numero} · ${negocio}`)}"></label>
+      <label class="ancho">Mensaje (opcional)<textarea name="mensaje" placeholder="Si lo deja vacío, se envía un saludo con el resumen de la cotización."></textarea></label>
+      <p class="ancho sutil">Se envía con el PDF adjunto${datos.ajustes.correo_negocio ? ` y una copia a ${esc(datos.ajustes.correo_negocio)}` : ""}. Las respuestas del cliente le llegan a ${esc(datos.ajustes.correo_negocio || "su correo del negocio (configúrelo en Ajustes)")}.</p>
+    </div>`, async (f) => {
+    const para = (f.get("para") || "").toString().trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) throw new Validacion("Escriba un correo válido para el cliente.");
+    aviso("Preparando el PDF…", "info");
+    const pdf = await pdfCotizacionBase64(c);
+    const { data, error } = await sb.functions.invoke("enviar-cotizacion", { body: {
+      cotizacion_id: c.id, para, asunto: f.get("asunto"), html: htmlCorreoCotizacion(c, (f.get("mensaje") || "").toString().trim()),
+      pdf_base64: pdf, nombre_pdf: `${archivoCot(c).normalize("NFD").replace(/[\u0300-\u036f]/g, "")}.pdf` } });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error || msg; } catch { /* sin detalle */ }
+      throw new Validacion(msg);
+    }
+    if (data?.error) throw new Validacion(data.error);
+    if (!c.cliente_email) await sb.from("cotizaciones").update({ cliente_email: para }).eq("id", c.id);
+    aviso(`Cotización enviada a ${para}${data?.copia ? ` (copia a ${data.copia})` : ""}.`);
+  }, { boton: "Enviar" });
+}
+
 async function tramitesDesdeCotizacion(c) {
   const servs = [...new Set(itemsDe(c.id).filter((i) => i.servicio_id && i.tipo !== "terceros").map((i) => i.servicio_id))];
   if (!(await confirmar(`Se crearán ${servs.length} trámite${servs.length === 1 ? "" : "s"} «En proceso» para ${c.cliente_nombre}: ` +
@@ -1601,6 +1748,7 @@ document.addEventListener("click", (e) => {
   if (d.editarCot) formCotizacion(cot("editarCot"), itemsDe(id("editarCot")));
   if (d.pdfCot) verCotizacion(cot("pdfCot"));
   if (d.waCot) cotizacionWhatsApp(cot("waCot"));
+  if (d.correoCot) cotizacionCorreo(cot("correoCot"));
   if (d.duplicarCot) duplicarCotizacion(cot("duplicarCot"));
   if (d.tramitesCot) tramitesDesdeCotizacion(cot("tramitesCot"));
   if (d.cotPara) formCotizacion({ cliente_id: id("cotPara") });
@@ -1609,8 +1757,9 @@ document.addEventListener("click", (e) => {
 
 // ---------------------------------------------------------------- ventana
 let alGuardar = null;
-function abrirModal(titulo, html, guardar, { ancha = false } = {}) {
+function abrirModal(titulo, html, guardar, { ancha = false, boton = "Guardar" } = {}) {
   $("#modal").classList.toggle("ancha", ancha);
+  $("#modal-guardar").textContent = boton;
   $("#modal-titulo").textContent = titulo;
   $("#modal-cuerpo").innerHTML = html;
   estado("#modal-error", "");
