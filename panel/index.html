@@ -10,7 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <link rel="stylesheet" href="panel.css">
+  <!-- Siempre la versión más reciente del panel (evita que el navegador use una copia vieja). -->
+  <script>window.__v = "?v=" + Date.now();
+    document.write('<link rel="stylesheet" href="panel.css' + window.__v + '">');</script>
+  <noscript><link rel="stylesheet" href="panel.css"></noscript>
 </head>
 <body>
   <!-- Ingreso -->
@@ -316,6 +319,6 @@
   <!-- Avisos emergentes -->
   <div id="avisos" class="avisos" aria-live="polite"></div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module">import("./app.js" + window.__v);</script>
 </body>
 </html>
