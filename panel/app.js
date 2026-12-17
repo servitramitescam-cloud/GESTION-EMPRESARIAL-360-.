@@ -1706,7 +1706,7 @@ function cotizacionCorreo(c) {
     <div class="rejilla">
       <label class="ancho">Correo del cliente<input name="para" type="email" required value="${esc(correo)}" placeholder="cliente@correo.com"></label>
       ${correo ? "" : `<p class="ancho nota-anterior">Este cliente no tiene correo registrado. Escríbalo aquí para enviarle la cotización.</p>`}
-      <label class="ancho">Asunto<input name="asunto" required value="${esc(`${(() => { const n = cli?.nombre1 ? primerNombre(cli.nombre1) : (!cli ? primerNombre(c.cliente_nombre) : ""); return n ? `${n}, tu` : "Tu"; })()} propuesta ${c.numero} está lista ✨ · ${negocio}`)}"></label>
+      <label class="ancho">Asunto<input name="asunto" required value="${esc(`Cotización ${c.numero}${(() => { const n = cli?.nombre1 ? primerNombre(cli.nombre1) : (!cli ? primerNombre(c.cliente_nombre) : ""); return n ? ` para ${n}` : ""; })()} · ${negocio}`)}"></label>
       <label class="ancho">Mensaje (opcional)<textarea name="mensaje" placeholder="Si lo deja vacío, se envía un saludo con el resumen de la cotización."></textarea></label>
       <p class="ancho sutil">Se envía con el PDF adjunto${datos.ajustes.correo_negocio ? ` y una copia a ${esc(datos.ajustes.correo_negocio)}` : ""}. Las respuestas del cliente le llegan a ${esc(datos.ajustes.correo_negocio || "su correo del negocio (configúrelo en Ajustes)")}.</p>
     </div>`, async (f) => {
