@@ -423,7 +423,7 @@ function htmlDireccion(p = {}, ciudad, anterior) {
     <div class="dir-fila">
       <label># Número<input name="cruce" inputmode="numeric" maxlength="3" value="${esc(p.cruce)}"></label>
       <label>Letra<select name="letra_cruce">${opciones(LETRAS, p.letra_cruce)}</select></label>
-      <label>Placa<input name="placa" inputmode="numeric" maxlength="3" value="${esc(p.placa)}"></label>
+      <label>Placa <small class="sutil">(opcional)</small><input name="placa" maxlength="4" value="${esc(p.placa)}"></label>
       <label>Sur / Este<select name="cuadrante_cruce">${opciones(CUADRANTES, p.cuadrante_cruce)}</select></label>
     </div>
     <div class="dir-fila">
@@ -444,23 +444,26 @@ function activarVistaDireccion() {
 function leerDireccion(f) {
   const partes = partesDireccion(f);
   const direccion = armarDireccion(partes);
-  if (partes && !direccion) throw new Validacion("Complete la dirección: tipo de vía, número, # número y placa.");
+  if (partes && !direccion) throw new Validacion("Para la dirección elija al menos el tipo de vía y escriba su número. Lo demás es opcional.");
   return { direccion: direccion?.toUpperCase() ?? null, direccion_partes: partes, ciudad: (f.get("ciudad") || "").toUpperCase() || null };
 }
 
 function armarDireccion(p) {
-  if (!p?.tipo_via || !p.numero || !p.cruce || !p.placa) return null;
+  // Solo el tipo de vía y su número son obligatorios; lo demás se agrega si está.
+  if (!p?.tipo_via || !p.numero) return null;
   const via = [p.tipo_via, p.numero + (p.letra || ""), p.bis, p.cuadrante].filter(Boolean).join(" ");
-  const cruce = `# ${p.cruce}${p.letra_cruce || ""}-${p.placa}${p.cuadrante_cruce ? " " + p.cuadrante_cruce : ""}`;
+  const cruce = p.cruce
+    ? ` # ${p.cruce}${p.letra_cruce || ""}${p.placa ? "-" + p.placa : ""}${p.cuadrante_cruce ? " " + p.cuadrante_cruce : ""}`
+    : "";
   const comp = p.complemento && p.complemento_valor ? `, ${p.complemento} ${p.complemento_valor}` : "";
-  return `${via} ${cruce}${comp}`;
+  return `${via}${cruce}${comp}`;
 }
 function partesDireccion(f) {
   const v = (k) => (f.get(k) ?? "").toString().trim().toUpperCase();
   const p = {
     tipo_via: f.get("tipo_via") || "", numero: v("numero").replace(/\D/g, ""), letra: f.get("letra") || "",
     bis: f.get("bis") || "", cuadrante: f.get("cuadrante") || "", cruce: v("cruce").replace(/\D/g, ""),
-    letra_cruce: f.get("letra_cruce") || "", placa: v("placa").replace(/\D/g, ""),
+    letra_cruce: f.get("letra_cruce") || "", placa: v("placa").replace(/[^0-9A-Z]/g, ""),
     cuadrante_cruce: f.get("cuadrante_cruce") || "", complemento: f.get("complemento") || "",
     complemento_valor: f.get("complemento") ? v("complemento_valor").replace(/\s+/g, " ") : "",
   };
