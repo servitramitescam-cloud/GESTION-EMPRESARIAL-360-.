@@ -1605,12 +1605,12 @@ function pdfDesdeHtml(documento) {
 }
 
 const RESENAS_DEFECTO = "https://search.google.com/local/writereview?placeid=ChIJ3ZKPXiGfP44RA7tdjc3ScdA";
-// Correo cálido de la cotización: mismo tono de "familia" de los recordatorios, con la identidad de la cotización.
+// Correo cálido de la cotización: mismo tono de "familia" y colores azules de la marca que los recordatorios.
+// (El rosado es solo para el documento PDF de la cotización.)
 function htmlCorreoCotizacion(c, mensaje) {
   const a = datos.ajustes;
-  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v : d);
-  const c1 = hex(a.color_principal, "#5b2a86"), c2 = hex(a.color_secundario, "#e0457b"), c3 = hex(a.color_acento, "#ffc857");
-  const texto = "#2b2238", suave = "#776d85", fondo = "#f8f4fb";
+  const c1 = "#123c69", c2 = "#00a878", c3 = "#f4b942"; // azul, verde y dorado de la marca
+  const texto = "#1f2937", suave = "#6b7280", fondo = "#f3f6fa";
   const negocio = a.nombre_negocio || NEGOCIO.nombre;
   const cli = datos.clientes.find((x) => x.id === c.cliente_id);
   // A una empresa sin contacto registrado no se le saluda con la primera palabra de la razón social.
@@ -1624,8 +1624,8 @@ function htmlCorreoCotizacion(c, mensaje) {
   // Los correos no muestran imágenes incrustadas: se usa el logo publicado en la web.
   const logo = /^https?:/.test(a.logo_imagen ?? "") ? a.logo_imagen : LOGO_WEB;
   const resenas = a.enlace_resenas || RESENAS_DEFECTO;
-  // Corazón con el color de la identidad (un emoji tendría su propio color).
-  const corazon = `<span style="color:${c2};font-size:18px;line-height:1">&#9829;</span>`;
+  // Corazón azul de la marca (un emoji tendría su propio color).
+  const corazon = `<span style="color:#1f6fc5;font-size:18px;line-height:1">&#9829;</span>`;
   const boton = (href, txt) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>
     <td style="background:${c2};border-radius:999px"><a href="${esc(href)}" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${txt}</a></td></tr></table>`;
   const intro = mensaje
@@ -1644,14 +1644,14 @@ function htmlCorreoCotizacion(c, mensaje) {
       <td style="background:#ffffff;border-radius:16px;padding:8px"><img src="${esc(logo)}" width="72" height="72" alt="${esc(negocio)}" style="display:block;width:72px;height:72px;object-fit:contain"></td></tr></table>
     <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${c3};font-weight:bold">${esc(negocio)}</div>
     <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:bold;margin-top:10px">Hola${nombre ? `, ${esc(nombre)}` : ""} 👋</div>
-    <div style="font-size:16px;color:#f3e9fb;margin-top:8px">Tu propuesta está lista. Y nosotros, listos para acompañarte.</div>
+    <div style="font-size:16px;color:#cfe0f3;margin-top:8px">Tu propuesta está lista. Y nosotros, listos para acompañarte.</div>
   </td></tr>
-  <tr><td style="height:5px;background:${c2}"></td></tr>
+  <tr><td style="height:5px;background:${c3}"></td></tr>
   <tr><td style="padding:30px 32px 6px;font-size:16px;line-height:1.65">
     <p style="margin:0">${intro}</p>
   </td></tr>
   <tr><td style="padding:18px 32px 6px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eadff2;border-radius:14px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:14px">
       <tr><td style="padding:18px 22px 6px">
         <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${suave};font-weight:bold">Lo que haremos por ti</div>
       </td></tr>
