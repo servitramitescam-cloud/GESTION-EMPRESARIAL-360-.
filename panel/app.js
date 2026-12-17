@@ -1604,40 +1604,98 @@ function pdfDesdeHtml(documento) {
   });
 }
 
+const RESENAS_DEFECTO = "https://search.google.com/local/writereview?placeid=ChIJ3ZKPXiGfP44RA7tdjc3ScdA";
+// Correo cálido de la cotización: mismo tono de "familia" de los recordatorios, con la identidad de la cotización.
 function htmlCorreoCotizacion(c, mensaje) {
   const a = datos.ajustes;
-  const color = /^#[0-9a-f]{6}$/i.test(a.color_principal ?? "") ? a.color_principal : "#5b2a86";
-  const acento = /^#[0-9a-f]{6}$/i.test(a.color_secundario ?? "") ? a.color_secundario : "#e0457b";
+  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v : d);
+  const c1 = hex(a.color_principal, "#5b2a86"), c2 = hex(a.color_secundario, "#e0457b"), c3 = hex(a.color_acento, "#ffc857");
+  const texto = "#2b2238", suave = "#776d85", fondo = "#f8f4fb";
   const negocio = a.nombre_negocio || NEGOCIO.nombre;
   const cli = datos.clientes.find((x) => x.id === c.cliente_id);
   // A una empresa sin contacto registrado no se le saluda con la primera palabra de la razón social.
   const nombre = cli ? (cli.nombre1 ? primerNombre(cli.nombre1) : "") : primerNombre(c.cliente_nombre);
-  const its = itemsDe(c.id).filter((i) => i.tipo !== "terceros");
-  const contacto = [a.whatsapp_negocio && `WhatsApp ${esc(a.whatsapp_negocio)}`, a.correo_negocio && esc(a.correo_negocio),
-    a.direccion_negocio && esc(a.direccion_negocio)].filter(Boolean).join(" · ");
-  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#f6f3f9;font-family:Arial,Helvetica,sans-serif;color:#2b2238">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f3f9;padding:24px 12px"><tr><td align="center">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">
-    <tr><td style="background:${color};padding:22px 28px;color:#ffffff;font-size:20px;font-weight:bold">${esc(negocio)}</td></tr>
-    <tr><td style="height:4px;background:${acento}"></td></tr>
-    <tr><td style="padding:26px 28px 8px;font-size:15px;line-height:1.6">
-      <p style="margin:0 0 14px">Hola${nombre ? `, ${esc(nombre)}` : ""}:</p>
-      <p style="margin:0 0 14px">${mensaje ? esc(mensaje).replace(/\n/g, "<br>") : `Gracias por pensar en nosotros. Te enviamos la cotización <b>${esc(c.numero)}</b> que preparamos para ti.`}</p>
-    </td></tr>
-    <tr><td style="padding:0 28px">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eee6f3;border-radius:10px">
-        ${its.slice(0, 8).map((i) => `<tr><td style="padding:9px 14px;font-size:14px;border-bottom:1px solid #f3eef7">• ${esc(i.descripcion)}${i.obsequio ? " 🎁" : ""}</td></tr>`).join("")}
-        ${its.length > 8 ? `<tr><td style="padding:9px 14px;font-size:13px;color:#776d85">y ${its.length - 8} servicio(s) más</td></tr>` : ""}
-        <tr><td style="padding:12px 14px;font-size:16px;background:#faf7fc"><b>Valor total: ${pesos(c.total)}</b><br>
-          <span style="font-size:13px;color:#776d85">Válida hasta el ${fecha(venceCot(c))}</span></td></tr>
-      </table>
-    </td></tr>
-    <tr><td style="padding:18px 28px 6px;font-size:15px;line-height:1.6">
-      <p style="margin:0 0 14px">Encontrarás el detalle completo en el PDF adjunto. Si tienes preguntas o quieres empezar, solo responde este correo${a.whatsapp_negocio ? " o escríbenos por WhatsApp" : ""}.</p>
-      <p style="margin:0 0 4px">Un abrazo,<br><b>${esc(a.cot_firma_nombre || negocio)}</b></p>
-    </td></tr>
-    <tr><td style="padding:16px 28px 22px;font-size:12px;color:#8a8196;border-top:1px solid #f1ecf5">${esc(negocio)}${contacto ? `<br>${contacto}` : ""}</td></tr>
-  </table></td></tr></table></body></html>`;
+  const its = itemsDe(c.id);
+  const servicios = its.filter((i) => i.tipo !== "terceros");
+  const regalos = its.filter((i) => i.obsequio);
+  const ahorro = regalos.reduce((s, i) => s + (Number(i.cantidad) || 0) * (Number(i.valor_unitario) || 0), 0);
+  const wa = telefonoWa(a.whatsapp_negocio);
+  const textoWa = `Hola, soy ${nombre || c.cliente_nombre}. Quiero empezar con la cotización ${c.numero}.`;
+  // Los correos no muestran imágenes incrustadas: se usa el logo publicado en la web.
+  const logo = /^https?:/.test(a.logo_imagen ?? "") ? a.logo_imagen : LOGO_WEB;
+  const resenas = a.enlace_resenas || RESENAS_DEFECTO;
+  // Corazón con el color de la identidad (un emoji tendría su propio color).
+  const corazon = `<span style="color:${c2};font-size:18px;line-height:1">&#9829;</span>`;
+  const boton = (href, txt) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>
+    <td style="background:${c2};border-radius:999px"><a href="${esc(href)}" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${txt}</a></td></tr></table>`;
+  const intro = mensaje
+    ? esc(mensaje).replace(/\n/g, "<br>")
+    : `Gracias por contarnos lo que necesitas. Ya armamos tu propuesta <b>${esc(c.numero)}</b> pensando en tu negocio: ` +
+      `nosotros hacemos las vueltas, las filas y el papeleo, y tú te dedicas a lo que de verdad importa.`;
+  const contacto = [a.direccion_negocio && esc(a.direccion_negocio), a.whatsapp_negocio && `WhatsApp ${esc(a.whatsapp_negocio)}`,
+    a.correo_negocio && esc(a.correo_negocio)].filter(Boolean).join(" · ");
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:${fondo};font-family:Arial,Helvetica,sans-serif;color:${texto}">
+<div style="display:none;max-height:0;overflow:hidden">Tu cotización ${esc(c.numero)} está lista: ${pesos(c.total)}. Nosotros nos encargamos de todo.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${fondo};padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden">
+  <tr><td style="background:${c1};padding:32px 32px 28px;text-align:center">
+    <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px"><tr>
+      <td style="background:#ffffff;border-radius:16px;padding:8px"><img src="${esc(logo)}" width="72" height="72" alt="${esc(negocio)}" style="display:block;width:72px;height:72px;object-fit:contain"></td></tr></table>
+    <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${c3};font-weight:bold">${esc(negocio)}</div>
+    <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:bold;margin-top:10px">Hola${nombre ? `, ${esc(nombre)}` : ""} 👋</div>
+    <div style="font-size:16px;color:#f3e9fb;margin-top:8px">Tu propuesta está lista. Y nosotros, listos para acompañarte.</div>
+  </td></tr>
+  <tr><td style="height:5px;background:${c2}"></td></tr>
+  <tr><td style="padding:30px 32px 6px;font-size:16px;line-height:1.65">
+    <p style="margin:0">${intro}</p>
+  </td></tr>
+  <tr><td style="padding:18px 32px 6px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eadff2;border-radius:14px">
+      <tr><td style="padding:18px 22px 6px">
+        <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${suave};font-weight:bold">Lo que haremos por ti</div>
+      </td></tr>
+      ${servicios.slice(0, 8).map((i) => `<tr><td style="padding:6px 22px;font-size:15px;color:${texto}">✅ ${esc(i.descripcion)}${i.obsequio ? ` <span style="background:${c3};color:${c1};font-size:12px;font-weight:bold;padding:2px 8px;border-radius:999px">🎁 De regalo</span>` : ""}</td></tr>`).join("")}
+      ${servicios.length > 8 ? `<tr><td style="padding:6px 22px;font-size:14px;color:${suave}">y ${servicios.length - 8} servicio(s) más en el PDF</td></tr>` : ""}
+      <tr><td style="padding:16px 22px 18px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${fondo};border-radius:12px"><tr>
+          <td style="padding:14px 16px;font-size:14px;color:${suave}">Valor total<br><span style="font-size:24px;font-weight:bold;color:${c1}">${pesos(c.total)}</span></td>
+          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Válida hasta<br><b style="color:${texto}">${fecha(venceCot(c))}</b></td>
+        </tr></table>
+        ${ahorro ? `<div style="font-size:14px;color:${c2};font-weight:bold;margin-top:10px">🎁 Incluye regalos por ${pesos(ahorro)} que no pagas.</div>` : ""}
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:24px 32px 6px;text-align:center">
+    ${wa ? boton(`https://wa.me/${wa}?text=${encodeURIComponent(textoWa)}`, "💬 ¡Quiero empezar!") : ""}
+    <div style="font-size:14px;color:${suave};margin-top:12px">o simplemente responde este correo. Te contesta una persona de nuestro equipo, no un robot.</div>
+  </td></tr>
+  <tr><td style="padding:24px 32px 6px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${fondo};border-radius:14px">
+      <tr><td style="padding:18px 20px;font-size:15px;line-height:1.7;color:${texto}">
+        <b style="color:${c1}">Así de fácil es con nosotros:</b><br>
+        1️⃣ Nos dices «¡dale!» por WhatsApp o respondiendo este correo.<br>
+        2️⃣ Nos envías tus documentos; nosotros revisamos que todo esté en orden.<br>
+        3️⃣ Hacemos el trámite y te avisamos apenas esté listo.
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:18px 32px 6px;font-size:15px;line-height:1.7;color:${texto}">
+    <b style="color:${c1}">Por qué los negocios nos eligen:</b><br>
+    ${corazon} Te acompañamos de principio a fin, sin filas ni enredos.<br>
+    ⏰ Te recordamos tus vencimientos antes de que sean un problema.<br>
+    🤝 Hablas siempre con las mismas personas, que ya conocen tu negocio.
+  </td></tr>
+  <tr><td style="padding:22px 32px 30px">
+    <p style="margin:0;font-size:15px;line-height:1.6;color:${texto}">En el PDF adjunto está el detalle completo de tu cotización. Cualquier duda, por pequeña que sea, cuéntanos.</p>
+    <p style="margin:18px 0 0;font-size:16px;line-height:1.6;color:${texto}">Gracias por pensar en nosotros. Desde hoy, tu negocio también es nuestra familia. ${corazon}</p>
+    <p style="margin:8px 0 0;font-size:16px;color:${texto}"><b>${esc(a.cot_firma_nombre || "Tu equipo")}</b>${a.cot_firma_nombre ? `<br><span style="font-size:14px;color:${suave}">${esc(a.cot_firma_cargo || "")}${a.cot_firma_cargo ? " · " : ""}${esc(negocio)}</span>` : ` de ${esc(negocio)}`}</p>
+    <p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:${suave}">¿Ya trabajaste con nosotros? Tu opinión ayuda a otros negocios a encontrarnos:
+      <a href="${esc(resenas)}" style="color:${c1};font-weight:bold">⭐ déjanos tu reseña en Google</a></p>
+  </td></tr>
+</table>
+<div style="max-width:600px;font-size:12px;line-height:1.6;color:${suave};text-align:center;padding:16px 12px">${esc(negocio)}${contacto ? `<br>${contacto}` : ""}${a.sitio_web ? `<br><a href="${esc(a.sitio_web)}" style="color:${suave}">${esc(String(a.sitio_web).replace(/^https?:\/\//, ""))}</a>` : ""}</div>
+</td></tr></table></body></html>`;
 }
 
 function cotizacionCorreo(c) {
@@ -1648,7 +1706,7 @@ function cotizacionCorreo(c) {
     <div class="rejilla">
       <label class="ancho">Correo del cliente<input name="para" type="email" required value="${esc(correo)}" placeholder="cliente@correo.com"></label>
       ${correo ? "" : `<p class="ancho nota-anterior">Este cliente no tiene correo registrado. Escríbalo aquí para enviarle la cotización.</p>`}
-      <label class="ancho">Asunto<input name="asunto" required value="${esc(`Cotización ${c.numero} · ${negocio}`)}"></label>
+      <label class="ancho">Asunto<input name="asunto" required value="${esc(`${(() => { const n = cli?.nombre1 ? primerNombre(cli.nombre1) : (!cli ? primerNombre(c.cliente_nombre) : ""); return n ? `${n}, tu` : "Tu"; })()} propuesta ${c.numero} está lista ✨ · ${negocio}`)}"></label>
       <label class="ancho">Mensaje (opcional)<textarea name="mensaje" placeholder="Si lo deja vacío, se envía un saludo con el resumen de la cotización."></textarea></label>
       <p class="ancho sutil">Se envía con el PDF adjunto${datos.ajustes.correo_negocio ? ` y una copia a ${esc(datos.ajustes.correo_negocio)}` : ""}. Las respuestas del cliente le llegan a ${esc(datos.ajustes.correo_negocio || "su correo del negocio (configúrelo en Ajustes)")}.</p>
     </div>`, async (f) => {
