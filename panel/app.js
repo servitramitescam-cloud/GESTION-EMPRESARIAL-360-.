@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // Los módulos propios se cargan con la misma versión que app.js para no usar copias viejas del navegador.
 const VERSION = new URL(import.meta.url).search;
 const { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } = await import("./config.js" + VERSION);
-const { htmlCotizacion, calcularTotales, pesos, sumarDias, FUENTES } = await import("./cotizacion-doc.js" + VERSION);
+const { htmlCotizacion, calcularTotales, pesos, sumarDias, fechaLarga, FUENTES } = await import("./cotizacion-doc.js" + VERSION);
 
 // Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
@@ -56,7 +56,47 @@ function estado(sel, texto, tipo = "error") {
   el.dataset.tipo = tipo;
 }
 // Error de validación propio: su texto ya es claro y se muestra tal cual.
-class Validacion extends Error {}
+// campos: nombres de los campos que hay que marcar en rojo.
+class Validacion extends Error {
+  constructor(mensaje, campos = []) { super(mensaje); this.campos = [].concat(campos).filter(Boolean); }
+}
+// Marca un campo en rojo con una explicación corta debajo.
+function marcarCampo(el, texto) {
+  if (!el) return;
+  const caja = el.closest("label") || el.parentElement;
+  el.classList.add("campo-error");
+  el.setAttribute("aria-invalid", "true");
+  caja.querySelector(":scope > .error-campo")?.remove();
+  if (texto) {
+    const p = document.createElement("span");
+    p.className = "error-campo";
+    p.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> `;
+    p.append(texto);
+    caja.append(p);
+  }
+}
+function limpiarMarcas(form) {
+  form.querySelectorAll(".campo-error").forEach((el) => { el.classList.remove("campo-error"); el.removeAttribute("aria-invalid"); });
+  form.querySelectorAll(".error-campo").forEach((el) => el.remove());
+}
+// Explica en palabras simples por qué un campo no es válido.
+function motivoCampo(el) {
+  const v = el.validity;
+  if (v.valueMissing) return el.type === "checkbox" ? "Marque esta casilla." : el.tagName === "SELECT" ? "Elija una opción." : "Este dato es obligatorio.";
+  if (v.typeMismatch && el.type === "email") return "Escriba un correo válido, por ejemplo nombre@gmail.com.";
+  if (v.typeMismatch && el.type === "url") return "Escriba una dirección web completa, que empiece por https://";
+  if (v.rangeUnderflow) return `El valor mínimo es ${el.min}.`;
+  if (v.rangeOverflow) return `El valor máximo es ${el.max}.`;
+  if (v.stepMismatch || v.badInput) return "Escriba solo números.";
+  if (v.tooShort) return `Escriba al menos ${el.minLength} caracteres.`;
+  if (v.patternMismatch) return el.title || "El formato no es válido.";
+  return "Revise este dato.";
+}
+function nombreCampo(el) {
+  const caja = el.closest("label");
+  const t = caja ? [...caja.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim() : "";
+  return t || el.placeholder || el.name;
+}
 // Convierte errores técnicos en mensajes claros.
 function mensajeError(err) {
   const m = String(err?.message ?? err ?? "");
@@ -446,7 +486,7 @@ function activarVistaDireccion() {
 function leerDireccion(f) {
   const partes = partesDireccion(f);
   const direccion = armarDireccion(partes);
-  if (partes && !direccion) throw new Validacion("Para la dirección elija al menos el tipo de vía y escriba su número. Lo demás es opcional.");
+  if (partes && !direccion) throw new Validacion("Para la dirección elija al menos el tipo de vía y escriba su número. Lo demás es opcional.", [!partes.tipo_via && "tipo_via", !partes.numero && "numero"]);
   return { direccion: direccion?.toUpperCase() ?? null, direccion_partes: partes, ciudad: (f.get("ciudad") || "").toUpperCase() || null };
 }
 
@@ -521,26 +561,26 @@ function formCliente(c = {}) {
       if (tipo === "PAS" || tipo === "OTRO") documento = crudo.toUpperCase().replace(/[\s.,-]/g, "");
       else {
         const num = soloDigitos(crudo.split("-")[0]);
-        if (!num) throw new Validacion("El número de documento solo debe tener dígitos.");
+        if (!num) throw new Validacion("El número de documento solo debe tener dígitos.", "documento");
         documento = num;
         if (tipo === "NIT") {
           const dv = soloDigitos(f.get("dv"));
-          if (dv === "") throw new Validacion("Escriba el dígito de verificación (DV) del NIT.");
+          if (dv === "") throw new Validacion("Escriba el dígito de verificación (DV) del NIT.", "dv");
           if (Number(dv) !== digitoVerificacion(num))
-            throw new Validacion(`El dígito de verificación no corresponde al NIT ${num} (debería ser ${digitoVerificacion(num)}).`);
+            throw new Validacion(`El dígito de verificación no corresponde al NIT ${num} (debería ser ${digitoVerificacion(num)}).`, "dv");
           documento = `${num}-${dv}`;
         }
       }
     }
     const telefono = celularNormalizado(f.get("telefono"));
-    if (telefono && telefono.length !== 10) throw new Validacion("El celular debe tener 10 dígitos, por ejemplo 3001234567.");
+    if (telefono && telefono.length !== 10) throw new Validacion("El celular debe tener 10 dígitos, por ejemplo 3001234567.", "telefono");
     const parte = (k) => (texto(f, k) ?? "").replace(/\s+/g, " ").toUpperCase() || null;
     const partes = { nombre1: parte("nombre1"), nombre2: parte("nombre2"), apellido1: parte("apellido1"),
       apellido2: parte("apellido2"), razon_social: parte("razon_social") };
-    if (tipo === "NIT" && !partes.razon_social) throw new Validacion("Escriba la razón social de la empresa.");
-    if (tipo !== "NIT" && (!partes.nombre1 || !partes.apellido1)) throw new Validacion("Escriba al menos el primer nombre y el primer apellido.");
+    if (tipo === "NIT" && !partes.razon_social) throw new Validacion("Escriba la razón social de la empresa.", "razon_social");
+    if (tipo !== "NIT" && (!partes.nombre1 || !partes.apellido1)) throw new Validacion("Escriba al menos el primer nombre y el primer apellido.", [!partes.nombre1 && "nombre1", !partes.apellido1 && "apellido1"]);
     if ((partes.nombre1 && !partes.apellido1) || (!partes.nombre1 && partes.apellido1))
-      throw new Validacion("Escriba el primer nombre y el primer apellido de la persona (o deje ambos vacíos).");
+      throw new Validacion("Escriba el primer nombre y el primer apellido de la persona (o deje ambos vacíos).", [!partes.nombre1 && "nombre1", !partes.apellido1 && "apellido1"]);
     const fila = {
       ...partes,
       nombre: partes.razon_social ?? [partes.nombre1, partes.nombre2, partes.apellido1, partes.apellido2].filter(Boolean).join(" "),
@@ -556,7 +596,7 @@ function formCliente(c = {}) {
       const igual = datos.clientes.find((x) => x.id !== c.id && numeroDocumento(x.documento) === numeroDocumento(documento));
       if (igual) {
         const n = datos.establecimientos.filter((e) => e.cliente_id === igual.id).length;
-        throw new Validacion(`Ese documento ya es de ${igual.nombre} (${n} establecimiento${n === 1 ? "" : "s"}). Si es otro local, agréguelo como establecimiento de ese cliente.`);
+        throw new Validacion(`Ese documento ya es de ${igual.nombre} (${n} establecimiento${n === 1 ? "" : "s"}). Si es otro local, agréguelo como establecimiento de ese cliente.`, "documento");
       }
     }
     const { error } = c.id
@@ -1165,7 +1205,7 @@ $("#btn-ejemplo-cot").addEventListener("click", () => {
   const hoy = hoyBogota();
   verDocumento("Cotización de ejemplo", htmlCotizacion({
     numero: `${(a.cot_prefijo || "COT").toUpperCase()}-${hoy.slice(0, 4)}-0001`, fecha: hoy, validez_dias: a.cot_validez_dias || 15,
-    estado: "borrador", cliente_nombre: "CLIENTE DE EJEMPLO S.A.S.", cliente_documento: "NIT 900123456-7",
+    estado: "borrador", cliente_nombre: "CLIENTE DE EJEMPLO S.A.S.", cliente_persona: "Carlos Pérez", cliente_razon: "CLIENTE DE EJEMPLO S.A.S.", cliente_documento: "NIT 900123456-7",
     cliente_telefono: "300 123 4567", cliente_email: "cliente@ejemplo.com", cliente_direccion: "CALLE 10 # 20-30, BOGOTÁ D.C.",
     asunto: "Puesta al día de los permisos de su establecimiento", iva_pct: Number(a.cot_iva_pct) || 0, descuento: 0,
   }, items, a, { logoDefecto: LOGO_WEB }), "Cotizacion de ejemplo");
@@ -1221,6 +1261,17 @@ const itemsDe = (id) => datos.cotItems.filter((i) => i.cotizacion_id === id).sor
 const venceCot = (c) => sumarDias(c.fecha, c.validez_dias);
 const estadoCot = (c) => ((c.estado === "borrador" || c.estado === "enviada") && venceCot(c) < hoyBogota() ? "vencida" : c.estado);
 const archivoCot = (c) => `Cotizacion ${c.numero} - ${c.cliente_nombre}`.replace(/[\\/:*?"<>|]/g, "");
+// Nombre con mayúscula inicial: «CARLOS PÉREZ» → «Carlos Pérez».
+function nombrePropio(t) {
+  return String(t ?? "").toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase()).trim();
+}
+// Datos del cliente para el documento: la persona y la razón social por separado.
+function cotParaDocumento(c) {
+  const cli = datos.clientes.find((x) => x.id === c.cliente_id);
+  if (!cli) return c;
+  const persona = nombrePropio([cli.nombre1, cli.apellido1].filter(Boolean).join(" "));
+  return { ...c, cliente_persona: persona || null, cliente_razon: cli.razon_social || null };
+}
 function primerNombre(n) {
   const p = String(n ?? "").trim().split(/\s+/)[0] || "";
   return p.charAt(0) + p.slice(1).toLowerCase();
@@ -1269,7 +1320,7 @@ $("#filtro-cotizacion").addEventListener("change", pintarCotizaciones);
 $("#btn-nueva-cotizacion").addEventListener("click", () => formCotizacion());
 
 function verCotizacion(c) {
-  verDocumento(`Cotización ${c.numero}`, htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }), archivoCot(c));
+  verDocumento(`Cotización ${c.numero}`, htmlCotizacion(cotParaDocumento(c), itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }), archivoCot(c));
 }
 
 // Servicios de una línea, con su precio (para la cotización).
@@ -1535,7 +1586,7 @@ async function cotizacionWhatsApp(c) {
   const negocio = datos.ajustes.nombre_negocio || NEGOCIO.nombre;
   const msg = `Hola, ${primerNombre(datos.clientes.find((x) => x.id === c.cliente_id)?.nombre1 || c.cliente_nombre)}. Te compartimos la cotización ${c.numero} de ${negocio}:\n\n` +
     its.map((i) => `• ${i.descripcion}`).join("\n") +
-    `\n\nValor total: ${pesos(c.total)}\nVálida hasta el ${fecha(venceCot(c))}.\n\n` +
+    `\n\nValor total: ${pesos(c.total)}\nEsta cotización es válida por ${Number(c.validez_dias) || 15} días, hasta el ${fechaLarga(venceCot(c))}.\n\n` +
     `Te enviamos el PDF por aquí mismo. ¿Te ayudamos a empezar?`;
   const num = telefonoWa(c.cliente_telefono);
   window.open(`https://wa.me/${num ?? ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
@@ -1552,7 +1603,7 @@ const HTML2PDF = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.
 
 // Arma el PDF (tamaño carta) de la cotización en un marco oculto y lo devuelve en base64.
 function pdfCotizacionBase64(c) {
-  return pdfDesdeHtml(htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }));
+  return pdfDesdeHtml(htmlCotizacion(cotParaDocumento(c), itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }));
 }
 // Convierte el documento de la cotización en un PDF carta (base64), sin nada del panel.
 function pdfDesdeHtml(documento) {
@@ -1660,7 +1711,7 @@ function htmlCorreoCotizacion(c, mensaje) {
       <tr><td style="padding:16px 22px 18px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${fondo};border-radius:12px"><tr>
           <td style="padding:14px 16px;font-size:14px;color:${suave}">Valor total<br><span style="font-size:24px;font-weight:bold;color:${c1}">${pesos(c.total)}</span></td>
-          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Válida hasta<br><b style="color:${texto}">${fecha(venceCot(c))}</b></td>
+          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Cotización válida por ${Number(c.validez_dias) || 15} días<br><b style="color:${texto}">hasta el ${fechaLarga(venceCot(c))}</b></td>
         </tr></table>
         ${ahorro ? `<div style="font-size:14px;color:${c2};font-weight:bold;margin-top:10px">🎁 Incluye regalos por ${pesos(ahorro)} que no pagas.</div>` : ""}
       </td></tr>
@@ -1711,7 +1762,7 @@ function cotizacionCorreo(c) {
       <p class="ancho sutil">Se envía con el PDF adjunto${datos.ajustes.correo_negocio ? ` y una copia a ${esc(datos.ajustes.correo_negocio)}` : ""}. Las respuestas del cliente le llegan a ${esc(datos.ajustes.correo_negocio || "su correo del negocio (configúrelo en Ajustes)")}.</p>
     </div>`, async (f) => {
     const para = (f.get("para") || "").toString().trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) throw new Validacion("Escriba un correo válido para el cliente.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) throw new Validacion("Escriba un correo válido para el cliente.", "para");
     aviso("Preparando el PDF…", "info");
     const pdf = await pdfCotizacionBase64(c);
     const { data, error } = await sb.functions.invoke("enviar-cotizacion", { body: {
@@ -1826,24 +1877,53 @@ function abrirModal(titulo, html, guardar, { ancha = false, boton = "Guardar" } 
 }
 $("#modal-cancelar").addEventListener("click", () => $("#modal").close());
 $("#modal-x").addEventListener("click", () => $("#modal").close());
+$("#modal-form").noValidate = true;
+$("#modal-form").addEventListener("input", (e) => {
+  const el = e.target;
+  if (!el.classList?.contains("campo-error")) return;
+  el.classList.remove("campo-error"); el.removeAttribute("aria-invalid");
+  (el.closest("label") || el.parentElement).querySelector(":scope > .error-campo")?.remove();
+});
 $("#modal-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const form = e.target;
   const boton = $("#modal-guardar");
+  limpiarMarcas(form);
+  estado("#modal-error", "");
+  // Revisión de campos obligatorios y formatos, con el campo marcado en rojo.
+  const malos = [...form.querySelectorAll("input, select, textarea")].filter((el) => !el.disabled && !el.checkValidity());
+  if (malos.length) {
+    malos.forEach((el) => marcarCampo(el, motivoCampo(el)));
+    const nombres = [...new Set(malos.map(nombreCampo))].slice(0, 4);
+    errorModal(`Falta${malos.length === 1 ? "" : "n"} o ${malos.length === 1 ? "está" : "están"} mal: ${nombres.join(", ")}${malos.length > 4 ? "…" : ""}. Los marcamos en rojo.`, malos[0]);
+    return;
+  }
   boton.disabled = true;
   try {
-    const despues = await alGuardar(new FormData(e.target));
+    const despues = await alGuardar(new FormData(form));
     $("#modal").close();
     await recargar();
     if (typeof despues === "function") despues();
   } catch (err) {
     console.error(err);
-    estado("#modal-error", err instanceof Validacion ? err.message
-      : err.code === "23505" ? "Ya existe un registro con ese nombre o documento. No se permiten duplicados."
-      : mensajeError(err), err instanceof Validacion ? "advertencia" : "error");
-    $("#modal-error").scrollIntoView({ block: "nearest" });
+    if (err instanceof Validacion) {
+      const els = err.campos.map((n) => form.querySelector(`[name="${n}"]`)).filter(Boolean);
+      els.forEach((el) => marcarCampo(el));
+      errorModal(err.message, els[0]);
+    } else {
+      errorModal(err.code === "23505" ? "Ya existe un registro con ese nombre o documento. No se permiten duplicados." : mensajeError(err));
+    }
   } finally {
     boton.disabled = false;
   }
 });
+// Error visible en la ventana: recuadro arriba de los botones, aviso flotante y foco en el campo.
+function errorModal(texto, campo) {
+  estado("#modal-error", texto, "error");
+  const caja = $("#modal-error");
+  caja.classList.remove("sacudir"); void caja.offsetWidth; caja.classList.add("sacudir");
+  if (campo) { campo.scrollIntoView({ block: "center", behavior: "smooth" }); campo.focus({ preventScroll: true }); }
+  else caja.scrollIntoView({ block: "nearest" });
+}
 
 iniciar();

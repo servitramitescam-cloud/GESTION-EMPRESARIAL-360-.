@@ -304,6 +304,16 @@ fieldset.direccion legend { font-weight: 700; padding: 0 8px; color: var(--prima
 .toast.advertencia > i { color: #c48a00; }
 .toast.error { border-left-color: var(--rojo); }
 .toast.error > i { color: var(--rojo); }
+.toast.error { background: #fff7f6; border-color: #f5c6c0; border-left-color: var(--rojo); }
+.toast.error b { color: #8e2a20; }
+
+/* ---------- Errores en formularios ---------- */
+.campo-error, .campo-error:focus { border-color: var(--rojo) !important; background: #fff7f6 !important; box-shadow: 0 0 0 3px rgba(192, 57, 43, .15) !important; }
+.error-campo { display: flex; gap: 6px; align-items: center; color: var(--rojo); font-size: .8rem; font-weight: 600; }
+#modal-error { font-weight: 600; font-size: .95rem; padding: 13px 16px; border-width: 1px 1px 1px 5px; border-left-color: var(--rojo); }
+#modal-error::before { font-size: 1.15rem; }
+.sacudir { animation: sacudir .4s ease-in-out; }
+@keyframes sacudir { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .toast.saliendo { opacity: 0; transform: translateX(16px); transition: .25s; }
 @keyframes entrar { from { opacity: 0; transform: translateY(12px); } }
 
