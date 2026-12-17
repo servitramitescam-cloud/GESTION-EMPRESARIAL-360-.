@@ -165,6 +165,13 @@ El panel arma el correo con esa misma plantilla y lo envía la función de Supab
 `RESEND_API_KEY` o `RESEND_API_KEY-1`). La función registra el envío en `alertas_enviadas`, así que la revisión
 diaria de GitHub Actions no lo repite; si el envío inmediato falla, esa revisión diaria lo manda al día siguiente.
 
+## Correo «Recibimos tu trámite»
+
+Sale apenas se crea un trámite «En proceso» (a mano o desde una cotización aceptada), con el mismo interruptor de
+Ajustes. Plantilla `correoIniciado` en `scripts/plantillas-correo.mjs`; lo envía la misma función `enviar-finalizado`
+con `tipo: "iniciado"` y queda registrado en `alertas_enviadas` como `iniciado`. Si la descripción del servicio dice
+«Tiempo estimado: …», el correo muestra ese tiempo.
+
 ## Trámites desde una cotización aceptada
 
 Al guardar una cotización con estado «Aceptada» (y con el cliente elegido), el panel crea solo un trámite

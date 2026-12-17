@@ -717,7 +717,9 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
     }
     aviso("Trámite guardado");
     // Recién pasó a «Finalizado»: el correo de "trámite terminado" sale ya, sin esperar a la revisión diaria.
-    if (guardado.estado === "finalizado" && t.estado !== "finalizado") avisarFinalizado(guardado);
+    if (guardado.estado === "finalizado" && t.estado !== "finalizado") avisarCliente(guardado, "finalizado");
+    // Trámite nuevo «En proceso»: correo "Recibimos tu trámite".
+    else if (!t.id && guardado.estado === "en_proceso") avisarCliente(guardado, "iniciado");
   });
   const form = $("#modal-form");
   const pintarEst = () => {
@@ -730,34 +732,40 @@ function formTramite(t = {}, { renuevaA = null } = {}) {
   pintarEst();
 }
 
-// Correo "¡Listo! Terminamos tu trámite" (con reseña en Google, QR y redes sociales).
-// Se arma con la misma plantilla de la revisión diaria y lo envía la función enviar-finalizado.
-async function avisarFinalizado(t) {
+// Correos al cliente sobre su trámite, armados con scripts/plantillas-correo.mjs y enviados por la función enviar-finalizado:
+//   "finalizado": "¡Listo! Terminamos tu trámite" (reseña en Google, QR y redes sociales)
+//   "iniciado":   "Recibimos tu trámite" (qué contrató, qué sigue, redes sociales)
+const tiempoEstimado = (desc) => (String(desc ?? "").match(/tiempo\s+(?:estimado|aproximado)\s*:\s*([^.\n]+)/i) ?? [])[1]?.trim();
+async function avisarCliente(t, tipo = "finalizado") {
   if (!datos.ajustes.agradecer_clientes) return;
   const c = datos.clientes.find((x) => x.id === t.cliente_id);
   if (!c) return;
-  if (!c.email) return aviso(`${c.nombre} no tiene correo registrado: no se le envió el aviso de trámite terminado.`, "advertencia");
+  if (!c.email) return aviso(`${c.nombre} no tiene correo registrado: no se le envió el correo de ${tipo === "iniciado" ? "«Recibimos tu trámite»" : "trámite terminado"}.`, "advertencia");
   if (c.recibir_avisos === false) return;
   try {
-    const { correoFinalizado } = await import("../scripts/plantillas-correo.mjs" + (window.__v || ""));
+    const plantillas = await import("../scripts/plantillas-correo.mjs" + (window.__v || ""));
+    const armar = tipo === "iniciado" ? plantillas.correoIniciado : plantillas.correoFinalizado;
     const s = servicio(t.servicio_id);
     const est = (datos.establecimientos ?? []).find((e) => e.id === t.establecimiento_id);
-    const correo = correoFinalizado({
+    const correo = armar({
       cliente: c.nombre, cliente_nombre1: c.nombre1, servicio: s?.nombre ?? "trámite", linea: linea(s?.linea_id)?.nombre ?? "",
       referencia: t.referencia, fecha_vencimiento: t.fecha_vencimiento, establecimiento: est?.nombre,
+      tiempo: tiempoEstimado(s?.descripcion),
     }, datos.ajustes);
     const { data, error } = await sb.functions.invoke("enviar-finalizado", { body: {
-      tramite_id: t.id, asunto: correo.subject, html: correo.html, texto: correo.text } });
+      tipo, tramite_id: t.id, asunto: correo.subject, html: correo.html, texto: correo.text } });
     if (error) {
       let msg = error.message;
       try { msg = (await error.context.json()).error || msg; } catch { /* sin detalle */ }
       throw new Error(msg);
     }
     if (data?.error) throw new Error(data.error);
-    if (data?.ok) aviso(`Le enviamos a ${data.para} el correo de trámite terminado.`);
+    if (data?.ok) aviso(`Le enviamos a ${data.para} el correo de ${tipo === "iniciado" ? "«Recibimos tu trámite»" : "trámite terminado"}.`);
   } catch (e) {
     console.error(e);
-    aviso("No pudimos enviar ya el correo de trámite terminado. Saldrá mañana en la revisión automática.", "advertencia");
+    aviso(tipo === "iniciado"
+      ? "No pudimos enviar el correo «Recibimos tu trámite». El trámite sí quedó guardado."
+      : "No pudimos enviar ya el correo de trámite terminado. Saldrá mañana en la revisión automática.", "advertencia");
   }
 }
 
@@ -1830,7 +1838,7 @@ async function tramitesDesdeCotizacion(c, { auto = false } = {}) {
     servs.map((id) => servicio(id)?.nombre).join(", ") + ".", { titulo: "¿Crear los trámites?", boton: "Sí, crear" }))) return;
   const filas = servs.map((servicio_id) => ({ cliente_id: c.cliente_id, servicio_id, establecimiento_id: c.establecimiento_id,
     estado: "en_proceso", notas: `Desde la cotización ${c.numero}` }));
-  const { error } = await sb.from("tramites").insert(filas);
+  const { data: creados, error } = await sb.from("tramites").insert(filas).select("*");
   if (error) return (console.error(error), aviso(mensajeError(error), "error"));
   const { error: e2 } = await sb.from("cotizaciones").update({ tramites_creados: true }).eq("id", c.id);
   if (e2) console.error(e2);
@@ -1838,6 +1846,8 @@ async function tramitesDesdeCotizacion(c, { auto = false } = {}) {
     ? `¡Cotización aceptada! Creamos ${servs.length} trámite${servs.length === 1 ? "" : "s"} «En proceso» para ${c.cliente_nombre}: ${servs.map((id) => servicio(id)?.nombre).join(", ")}. Los encuentra en la pestaña Trámites.`
     : "Trámites creados. Los encuentra en la pestaña Trámites.");
   await recargar();
+  // Un correo "Recibimos tu trámite" por cada trámite creado.
+  for (const t of creados ?? []) await avisarCliente(t, "iniciado");
 }
 
 // ---------------------------------------------------------------- administradores
