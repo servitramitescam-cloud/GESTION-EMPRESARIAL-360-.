@@ -142,8 +142,11 @@
       <!-- Catálogo de líneas y servicios -->
       <section id="vista-catalogo" class="vista" hidden>
         <p class="nota"><i class="fa-solid fa-circle-info"></i> Las <b>líneas</b> agrupan los <b>servicios</b> (ej.: RUNT → Trámite de matrícula).
-          En cada servicio se define cuánto dura el documento y con cuántos días de anticipación se avisa por correo.</p>
+          En cada servicio se define cuánto dura el documento, con cuántos días de anticipación se avisa por correo y su precio para las cotizaciones.
+          Para cargar muchos servicios a la vez: descargue la plantilla de Excel, llénela y vuelva a subirla.</p>
         <div class="filtros">
+          <button id="btn-plantilla-servicios" class="btn"><i class="fa-solid fa-file-excel"></i> Descargar plantilla de Excel</button>
+          <label class="btn"><i class="fa-solid fa-upload"></i> Cargar servicios desde Excel<input type="file" id="archivo-servicios" accept=".xlsx,.xls,.csv" hidden></label>
           <button id="btn-nueva-linea" class="btn">+ Nueva línea</button>
           <button id="btn-nuevo-servicio" class="btn primario">+ Nuevo servicio</button>
         </div>
@@ -189,8 +192,8 @@
             <label class="ancho">Logo para los correos (dirección de la imagen)<input name="logo_url" type="url">
               <small>Por defecto, el logo de la página web. Debe ser una imagen pública (PNG o JPG).</small></label>
           </div>
-          <h2>Identidad visual</h2>
-          <p class="sutil">El logo, los colores y la letra se usan en las cotizaciones y en este panel. Si cambia la imagen de la marca, cámbiela aquí y todo se actualiza.</p>
+          <h2>Identidad de las cotizaciones</h2>
+          <p class="sutil">Logo, colores y letra del documento de cotización. Si cambia la imagen de la marca, cámbiela aquí: el panel y los correos no cambian.</p>
           <div class="rejilla">
             <div class="ancho logo-editor">
               <div class="logo-muestra"><img id="logo-muestra" alt="Logo actual"></div>

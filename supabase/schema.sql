@@ -533,8 +533,8 @@ update public.clientes set nombre = nombre;
 
 -- =====================================================================
 -- 2026-12-16 · COTIZACIONES E IDENTIDAD VISUAL
--- Todo lo de la marca (logo, colores, letra, datos y textos) se cambia
--- desde el panel (Ajustes → Identidad visual y cotizaciones).
+-- La identidad de las cotizaciones (logo, colores, letra, datos y textos)
+-- se cambia desde el panel (Ajustes → Identidad de las cotizaciones).
 -- =====================================================================
 
 -- Precios de referencia en el catálogo (se proponen al cotizar; se pueden cambiar en cada cotización).
@@ -542,16 +542,16 @@ alter table public.servicios add column if not exists precio          numeric(14
 alter table public.servicios add column if not exists costo_terceros  numeric(14,2) check (costo_terceros is null or costo_terceros >= 0); -- tasas/derechos de la entidad
 alter table public.servicios add column if not exists descripcion     text;
 
--- Identidad visual (panel y cotizaciones) y textos por defecto de las cotizaciones.
-alter table public.ajustes add column if not exists color_principal  text not null default '#123c69';
-alter table public.ajustes add column if not exists color_secundario text not null default '#00a878';
-alter table public.ajustes add column if not exists color_acento     text not null default '#f4b942';
-alter table public.ajustes add column if not exists fuente           text not null default 'Plus Jakarta Sans';
+-- Identidad visual de las cotizaciones (el panel y los correos conservan el azul de siempre) y textos por defecto de las cotizaciones.
+alter table public.ajustes add column if not exists color_principal  text not null default '#5b2a86';
+alter table public.ajustes add column if not exists color_secundario text not null default '#e0457b';
+alter table public.ajustes add column if not exists color_acento     text not null default '#ffc857';
+alter table public.ajustes add column if not exists fuente           text not null default 'Montserrat';
 alter table public.ajustes add column if not exists logo_imagen      text;   -- imagen subida desde el panel (vacío = logo de la web)
 alter table public.ajustes add column if not exists lema             text default 'Trámites empresariales sin filas ni complicaciones';
 alter table public.ajustes add column if not exists nit_negocio      text;
 alter table public.ajustes add column if not exists correo_negocio   text;
-alter table public.ajustes add column if not exists cot_estilo       text not null default 'banda' check (cot_estilo in ('banda', 'claro'));
+alter table public.ajustes add column if not exists cot_estilo       text not null default 'claro' check (cot_estilo in ('banda', 'claro'));
 alter table public.ajustes add column if not exists cot_prefijo      text not null default 'COT';
 alter table public.ajustes add column if not exists cot_validez_dias integer not null default 15 check (cot_validez_dias between 1 and 365);
 alter table public.ajustes add column if not exists cot_iva_pct      numeric(5,2) not null default 0 check (cot_iva_pct between 0 and 100);
@@ -567,6 +567,10 @@ Transferencia, Nequi, Daviplata o efectivo en nuestra oficina.';
 alter table public.ajustes add column if not exists cot_pie          text default '¡Gracias por elegirnos! Estamos para ayudarle.';
 alter table public.ajustes add column if not exists cot_firma_nombre text;
 alter table public.ajustes add column if not exists cot_firma_cargo  text default 'Asesor comercial';
+-- 2026-12-16: Juls eligió la identidad rosada para las cotizaciones (si aún tenía la azul de prueba).
+update public.ajustes set color_principal = '#5b2a86', color_secundario = '#e0457b', color_acento = '#ffc857',
+  fuente = 'Montserrat', cot_estilo = 'claro'
+where id = 1 and color_principal = '#123c69' and color_secundario = '#00a878';
 
 -- Cotizaciones: los datos del cliente se copian para que el documento no cambie si luego se edita el cliente.
 create sequence if not exists public.cotizaciones_consecutivo_seq;

@@ -126,8 +126,11 @@ y se guarda. Sale el documento listo para **Descargar PDF / Imprimir**.
   aplican a los honorarios. Total también en letras.
 - Botón de WhatsApp con un mensaje listo (el PDF se adjunta a mano) y botón para **crear los
   trámites** cuando el cliente acepta.
-- **Identidad visual** en Ajustes: logo (se sube desde el panel), tres colores, letra, frase de la
-  marca y estilo del encabezado. Se aplica a las cotizaciones, al panel y a los colores de los correos.
+- **Identidad de las cotizaciones** en Ajustes: logo (se sube desde el panel), tres colores, letra, frase de la
+  marca y estilo del encabezado. Solo cambia el documento: el panel y los correos siguen en azul.
+  Por defecto, identidad rosada (morado #5b2a86, rosado #e0457b, amarillo #ffc857, letra Montserrat).
   También los textos por defecto (presentación, forma de pago, condiciones, firma, mensaje final).
-- Precio de honorarios y tasas de referencia por servicio en **Catálogo**.
+- Precio de honorarios y tasas de referencia por servicio en **Catálogo**. Para cargar muchos a la vez:
+  **Descargar plantilla de Excel** → llenarla → **Cargar servicios desde Excel** (crea líneas y servicios
+  nuevos y actualiza los que ya existen; nunca borra).
 - La columna `cotizaciones.enlace_pago` queda reservada para un futuro botón de pago (PSE).

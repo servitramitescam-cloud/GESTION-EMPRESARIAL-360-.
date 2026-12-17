@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, NEGOCIO } from "./config.js";
-import { htmlCotizacion, calcularTotales, pesos, sumarDias, FUENTES, mezclar, colorValido } from "./cotizacion-doc.js";
+import { htmlCotizacion, calcularTotales, pesos, sumarDias, FUENTES } from "./cotizacion-doc.js";
 
 // Si se llega desde el enlace de "olvidé mi contraseña" o de invitación, hay que pedir una clave nueva.
 const vieneDeEnlace = /type=(recovery|invite)/.test(location.hash + location.search);
@@ -265,7 +265,6 @@ async function recargar() {
     if (error) throw error;
     Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
       tiposNegocio, sugerencias, admins, establecimientos, cotizaciones, cotItems });
-    aplicarMarca(datos.ajustes);
   } catch (err) {
     console.error(err);
     const { data: { session } } = await sb.auth.getSession();
@@ -743,6 +742,115 @@ function formServicio(s = {}) {
   });
 }
 
+// ---------------------------------------------------------------- catálogo desde Excel
+const XLSX_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs";
+const COLUMNAS = [
+  ["linea", "Línea"], ["servicio", "Servicio"], ["descripcion", "Descripción para la cotización"],
+  ["precio", "Honorarios ($)"], ["costo_terceros", "Tasas o derechos de la entidad ($)"],
+  ["vigencia_meses", "Duración del documento (meses)"], ["dias_aviso", "Avisar (días antes)"], ["activo", "Activo (SI/NO)"],
+];
+$("#btn-plantilla-servicios").addEventListener("click", async () => {
+  try {
+    const XLSX = await import(XLSX_URL);
+    const filas = datos.servicios.map((s) => ({
+      linea: linea(s.linea_id)?.nombre ?? "", servicio: s.nombre, descripcion: s.descripcion ?? "",
+      precio: s.precio != null ? Math.round(s.precio) : "", costo_terceros: s.costo_terceros != null ? Math.round(s.costo_terceros) : "",
+      vigencia_meses: s.vigencia_meses ?? "", dias_aviso: s.dias_aviso ?? "", activo: s.activo ? "SI" : "NO",
+    }));
+    const hoja = XLSX.utils.aoa_to_sheet([COLUMNAS.map((c) => c[1]), ...filas.map((f) => COLUMNAS.map(([k]) => f[k]))]);
+    hoja["!cols"] = [24, 40, 50, 16, 18, 18, 14, 12].map((wch) => ({ wch }));
+    const ayuda = XLSX.utils.aoa_to_sheet([
+      ["Cómo llenar la plantilla de servicios"], [""],
+      ["Línea", "Grupo del servicio (ej.: Cámara de Comercio, Bomberos, RUNT). Si no existe, se crea."],
+      ["Servicio", "Nombre del servicio tal como lo verá el cliente. Si ya existe en esa línea, se actualiza; si no, se crea."],
+      ["Descripción", "Opcional. Frase corta que sale debajo del servicio en la cotización."],
+      ["Honorarios ($)", "Lo que cobra el negocio por el servicio. Solo números, sin puntos ni signo $ (ej.: 120000)."],
+      ["Tasas o derechos ($)", "Opcional. Lo que cobra la entidad (Cámara, Bomberos…). Va aparte en la cotización y sin IVA."],
+      ["Duración (meses)", "Cada cuánto vence el documento (12 = un año). Vacío = no vence."],
+      ["Avisar (días antes)", "Con cuántos días de anticipación se avisa el vencimiento. Vacío = el valor de Ajustes."],
+      ["Activo", "SI o NO. Los servicios en NO no salen al cotizar ni al crear trámites."],
+      [""], ["No cambie los títulos de la primera fila. Para borrar un servicio, márquelo NO en Activo."],
+    ]);
+    ayuda["!cols"] = [{ wch: 22 }, { wch: 100 }];
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Servicios");
+    XLSX.utils.book_append_sheet(libro, ayuda, "Instrucciones");
+    XLSX.writeFile(libro, "plantilla-servicios.xlsx");
+  } catch (err) {
+    console.error(err);
+    aviso("No pudimos crear la plantilla. " + mensajeError(err), "error");
+  }
+});
+
+const numeroCelda = (v) => {
+  if (v === "" || v == null) return null;
+  if (typeof v === "number") return Math.round(v);
+  const d = String(v).replace(/[,.]\d{1,2}$/, "").replace(/\D/g, "");
+  return d === "" ? NaN : Number(d);
+};
+$("#archivo-servicios").addEventListener("change", async (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = "";
+  if (!archivo) return;
+  try {
+    const XLSX = await import(XLSX_URL);
+    const libro = XLSX.read(await archivo.arrayBuffer());
+    const hoja = libro.Sheets["Servicios"] ?? libro.Sheets[libro.SheetNames[0]];
+    const crudas = XLSX.utils.sheet_to_json(hoja, { defval: "" });
+    // Cada título se reconoce por su comienzo, sin importar tildes ni mayúsculas.
+    const clave = (titulo) => {
+      const t = normaliza(titulo);
+      return COLUMNAS.find(([k, nombre]) => t.startsWith(normaliza(nombre).split(" ")[0]) &&
+        (k !== "descripcion" || t.startsWith("descrip")))?.[0];
+    };
+    const errores = [];
+    const filas = [];
+    crudas.forEach((r, n) => {
+      const f = {};
+      for (const [t, v] of Object.entries(r)) { const k = clave(t); if (k) f[k] = typeof v === "string" ? v.trim() : v; }
+      if (!f.linea && !f.servicio) return;
+      const fila = n + 2;
+      if (!f.linea || !f.servicio) return errores.push(`Fila ${fila}: falta la línea o el servicio.`);
+      const precio = numeroCelda(f.precio), terceros = numeroCelda(f.costo_terceros);
+      const meses = numeroCelda(f.vigencia_meses), dias = numeroCelda(f.dias_aviso);
+      if ([precio, terceros, meses, dias].some(Number.isNaN)) return errores.push(`Fila ${fila} (${f.servicio}): hay un valor que no es un número.`);
+      if (meses === 0) return errores.push(`Fila ${fila} (${f.servicio}): la duración debe ser mayor que 0 o quedar vacía.`);
+      filas.push({ linea: String(f.linea).replace(/\s+/g, " "), nombre: String(f.servicio).replace(/\s+/g, " "),
+        descripcion: f.descripcion ? String(f.descripcion) : null, precio, costo_terceros: terceros, vigencia_meses: meses,
+        dias_aviso: dias ?? (datos.ajustes.dias_aviso_defecto ?? 15),
+        activo: !/^(no|n|0|false)$/i.test(normaliza(f.activo ?? "")) });
+    });
+    if (!filas.length) return aviso(errores[0] ?? "El archivo no tiene servicios. Use la plantilla descargada.", "advertencia");
+    const buscaLinea = (nombre) => datos.lineas.find((l) => normaliza(l.nombre) === normaliza(nombre));
+    const existente = (f) => { const l = buscaLinea(f.linea); return l && datos.servicios.find((s) => s.linea_id === l.id && normaliza(s.nombre) === normaliza(f.nombre)); };
+    const lineasNuevas = [...new Map(filas.filter((f) => !buscaLinea(f.linea)).map((f) => [normaliza(f.linea), f.linea])).values()];
+    const nAct = filas.filter(existente).length;
+    if (!(await confirmar(`Se ${filas.length - nAct === 1 ? "creará 1 servicio" : `crearán ${filas.length - nAct} servicios`}, ` +
+      `se ${nAct === 1 ? "actualizará 1" : `actualizarán ${nAct}`}` + (lineasNuevas.length ? ` y se agregarán ${lineasNuevas.length} línea(s) nueva(s): ${lineasNuevas.join(", ")}` : "") + "." +
+      (errores.length ? ` ${errores.length} fila(s) no se cargarán: ${errores.slice(0, 3).join(" ")}${errores.length > 3 ? " …" : ""}` : ""),
+      { titulo: "¿Cargar los servicios?", boton: "Sí, cargar" }))) return;
+    let orden = Math.max(0, ...datos.lineas.map((l) => l.orden ?? 0));
+    if (lineasNuevas.length) {
+      const { error } = await sb.from("lineas").insert(lineasNuevas.map((nombre) => ({ nombre, orden: ++orden })));
+      if (error) throw error;
+      datos.lineas = await todo(() => sb.from("lineas").select("*").order("orden").order("nombre"));
+    }
+    for (const f of filas) {
+      const { linea: nombreLinea, ...resto } = f;
+      const fila = { ...resto, linea_id: buscaLinea(nombreLinea).id };
+      const s = existente(f);
+      const { error } = s ? await sb.from("servicios").update(fila).eq("id", s.id) : await sb.from("servicios").insert(fila);
+      if (error) throw error;
+    }
+    aviso(`Listo: ${filas.length} servicio(s) cargado(s).` + (errores.length ? ` ${errores.length} fila(s) con errores no se cargaron.` : ""));
+    if (errores.length) console.warn(errores);
+  } catch (err) {
+    console.error(err);
+    aviso("No pudimos leer el archivo. Use la plantilla descargada (Excel .xlsx). " + mensajeError(err), "error");
+  }
+  await recargar();
+});
+
 // ---------------------------------------------------------------- ventas
 function pintarVentas() {
   const grupos = [{ id: null, nombre: "Cualquier negocio", activo: true }, ...datos.tiposNegocio];
@@ -849,37 +957,9 @@ $("#form-ajustes").addEventListener("submit", async (e) => {
   await recargar();
 });
 
-// ---------------------------------------------------------------- identidad visual (logo, colores, letra)
+// ---------------------------------------------------------------- identidad de las cotizaciones (logo, colores, letra)
+// Solo cambia el documento de la cotización: el panel y los correos conservan su azul.
 const LOGO_WEB = new URL("../images/logo.png", location.href).href;
-function aplicarMarca(a = {}) {
-  const c1 = colorValido(a.color_principal, "#123c69");
-  const c2 = colorValido(a.color_secundario, "#00a878");
-  const c3 = colorValido(a.color_acento, "#f4b942");
-  const r = document.documentElement.style;
-  const vars = {
-    "--primario": c1, "--primario-oscuro": mezclar(c1, "#000000", 0.3), "--primario-suave": mezclar(c1, "#ffffff", 0.9),
-    "--verde": c2, "--verde-oscuro": mezclar(c2, "#000000", 0.25), "--verde-suave": mezclar(c2, "#ffffff", 0.88),
-    "--acento": c3, "--acento-suave": mezclar(c3, "#ffffff", 0.85),
-  };
-  for (const [k, v] of Object.entries(vars)) r.setProperty(k, v);
-  const fuente = FUENTES.includes(a.fuente) ? a.fuente : "Plus Jakarta Sans";
-  if (fuente !== "Plus Jakarta Sans" && !document.querySelector(`link[data-fuente="${fuente}"]`)) {
-    const l = document.createElement("link");
-    l.rel = "stylesheet"; l.dataset.fuente = fuente;
-    l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fuente)}:wght@400;500;600;700;800&display=swap`;
-    document.head.append(l);
-  }
-  document.body.style.fontFamily = `"${fuente}", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
-  const logo = a.logo_imagen || "../images/logo.png";
-  document.querySelectorAll(".marca img, .login-logo").forEach((img) => (img.src = logo));
-  // Se guarda en este navegador para que la pantalla de ingreso también salga con la marca actual.
-  try {
-    localStorage.setItem("crm-marca", JSON.stringify({ color_principal: c1, color_secundario: c2, color_acento: c3, fuente,
-      logo_imagen: a.logo_imagen || null }));
-  } catch { /* sin espacio: no pasa nada */ }
-}
-try { aplicarMarca(JSON.parse(localStorage.getItem("crm-marca") || "{}")); } catch { /* primera vez */ }
-
 $("#form-ajustes").fuente.innerHTML = FUENTES.map((f) => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join("");
 function pintarMuestraMarca() {
   const f = $("#form-ajustes");

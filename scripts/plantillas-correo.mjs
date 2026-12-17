@@ -1,20 +1,10 @@
 // Plantillas de los correos de aviso.
 // Se usan tablas y estilos en línea porque es lo que mejor se ve en Gmail, Outlook y celulares.
 
-// Colores de la marca: salen de Ajustes → Identidad visual (si no hay, los de siempre).
-let AZUL = "#123c69";
-let AZUL_OSCURO = "#0b2949";
-let VERDE = "#00a878";
-let DORADO = "#f4b942";
-const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : d);
-const oscurecer = (c, p) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - p))
-  .toString(16).padStart(2, "0")).join("");
-function usarMarca(aj = {}) {
-  AZUL = hex(aj.color_principal, "#123c69");
-  AZUL_OSCURO = AZUL === "#123c69" ? "#0b2949" : oscurecer(AZUL, 0.3);
-  VERDE = hex(aj.color_secundario, "#00a878");
-  DORADO = hex(aj.color_acento, "#f4b942");
-}
+const AZUL = "#123c69";
+const AZUL_OSCURO = "#0b2949";
+const VERDE = "#00a878";
+const DORADO = "#f4b942";
 const TEXTO = "#1f2937";
 const SUAVE = "#6b7280";
 const FONDO = "#f3f6fa";
@@ -90,7 +80,6 @@ ${pie}
 
 // ---------------------------------------------------------------- correo al cliente
 export function correoCliente(v, aj) {
-  usarMarca(aj);
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const vencido = v.dias_restantes < 0;
   const wa = numeroWa(aj.whatsapp_negocio);
@@ -158,7 +147,6 @@ export function correoCliente(v, aj) {
 // ---------------------------------------------------------------- correo a los administradores
 // nuevos: avisos de hoy; otros: el resto de pendientes; sugerencias: { cliente_id: [ {servicio, linea, argumento} ] }
 export function correoAdmin(nuevos, otros, sugerencias, aj, panelUrl) {
-  usarMarca(aj);
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const n = nuevos.length;
 
@@ -241,7 +229,6 @@ const logro = (t) =>
   (LOGROS.find(([re]) => re.test(`${t.linea} ${t.servicio}`)) ?? [, "Todo quedó listo y en orden, como te lo prometimos."])[1];
 
 export function correoFinalizado(t, aj) {
-  usarMarca(aj);
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const nombre = primerNombre(t.cliente);
   const resenas = aj.enlace_resenas || RESENAS_DEFECTO;

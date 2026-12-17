@@ -89,12 +89,12 @@ export function colorValido(c, defecto) {
 
 // ---------------------------------------------------------------- documento
 export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
-  const c1 = colorValido(aj.color_principal, "#123c69");
-  const c2 = colorValido(aj.color_secundario, "#00a878");
-  const c3 = colorValido(aj.color_acento, "#f4b942");
-  const fuente = FUENTES.includes(aj.fuente) ? aj.fuente : "Plus Jakarta Sans";
+  const c1 = colorValido(aj.color_principal, "#5b2a86");
+  const c2 = colorValido(aj.color_secundario, "#e0457b");
+  const c3 = colorValido(aj.color_acento, "#ffc857");
+  const fuente = FUENTES.includes(aj.fuente) ? aj.fuente : "Montserrat";
   const serif = ["Lora", "Merriweather"].includes(fuente);
-  const banda = (aj.cot_estilo || "banda") === "banda";
+  const banda = (aj.cot_estilo || "claro") === "banda";
   const logo = aj.logo_imagen || logoDefecto;
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const t = calcularTotales(items, cot.iva_pct, cot.descuento);
