@@ -1,7 +1,7 @@
 // Envía una cotización al cliente por correo, con el PDF adjunto. Solo la puede usar un administrador.
 // Se despliega en Supabase → Edge Functions con el nombre "enviar-cotizacion".
 // Secretos (Edge Functions → Secrets):
-//   RESEND_API_KEY        la misma clave de Resend que usan los avisos diarios
+//   RESEND_API_KEY (o RESEND_API_KEY-1)  clave de Resend
 //   COTIZACION_EMAIL_DE   opcional; si no está se usa cotizaciones@servitramitescamaradecomercio.com
 import { withSupabase } from "jsr:@supabase/server@^1";
 
@@ -12,7 +12,8 @@ export default {
     const { data: esAdmin } = await ctx.supabase.rpc("es_admin");
     if (!esAdmin) return Response.json({ error: "Solo un administrador puede enviar cotizaciones." }, { status: 403 });
 
-    const clave = Deno.env.get("RESEND_API_KEY");
+    // En Supabase el secreto quedó como "RESEND_API_KEY-1"; se aceptan ambos nombres.
+    const clave = Deno.env.get("RESEND_API_KEY") || Deno.env.get("RESEND_API_KEY-1");
     if (!clave) return Response.json({ error: "Falta configurar el envío de correos (RESEND_API_KEY) en Supabase." }, { status: 500 });
 
     const { cotizacion_id, para, asunto, html, pdf_base64, nombre_pdf } = await req.json();
