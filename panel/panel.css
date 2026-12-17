@@ -397,3 +397,7 @@ input.precio.guardado { border-color: var(--verde); box-shadow: var(--anillo); }
 .tag-carpeta { font-size: .75rem; font-weight: 700; color: var(--verde-oscuro); }
 input.variable { border-color: var(--acento); box-shadow: 0 0 0 4px var(--acento-suave); }
 select.mini { width: auto; min-height: 0; padding: 5px 10px; font-size: .82rem; border-radius: 8px; }
+
+/* Nombre por partes */
+#modal-form:not(.es-nit) .req-nit, #modal-form:not(.es-nit) .solo-nit, #modal-form.es-nit .req-persona { display: none; }
+.nota-anterior { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--acento-suave); color: #7a5500; font-size: .9rem; }

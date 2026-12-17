@@ -36,13 +36,17 @@ export function cuando(v) {
 // Reemplaza {cliente}, {servicio}, {linea}, {fecha}, {dias} y {cuando}.
 export function llenar(plantilla, v) {
   const valores = {
-    cliente: primerNombre(v.cliente), servicio: v.servicio, linea: v.linea,
+    cliente: saludo(v), servicio: v.servicio, linea: v.linea,
     fecha: fechaLarga(v.fecha_vencimiento), dias: v.dias_restantes, cuando: cuando(v),
   };
   return String(plantilla ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
 }
 
 // "PANADERÍA EL SOL S.A.S." se deja igual; "maría pérez" → "María".
+// Saludo: el primer nombre de la persona si está registrado por partes; si no, se deduce del nombre.
+function saludo(v) {
+  return v.cliente_nombre1 ? primerNombre(v.cliente_nombre1) : primerNombre(v.cliente);
+}
 function primerNombre(nombre) {
   const n = String(nombre ?? "").trim();
   if (/\b(s\.?a\.?s|ltda|s\.?a\.?|e\.?u)\b/i.test(n) || n.split(/\s+/).length > 4) return n;
@@ -93,7 +97,7 @@ export function correoCliente(v, aj) {
 <tr><td style="background:linear-gradient(135deg,${AZUL},${AZUL_OSCURO});background-color:${AZUL};padding:32px 32px 30px;text-align:center">
   <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px"><tr><td>${logo(aj, 96)}</td></tr></table>
   <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:${DORADO};font-weight:700">${esc(negocio)}</div>
-  <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:800;margin-top:10px">Hola, ${esc(primerNombre(v.cliente))} 👋</div>
+  <div style="font-size:28px;line-height:1.25;color:#ffffff;font-weight:800;margin-top:10px">Hola, ${esc(saludo(v))} 👋</div>
   <div style="font-size:16px;color:#cfe0f3;margin-top:8px">Estamos pendientes de tu negocio, para que tú no tengas que estarlo.</div>
 </td></tr>
 <tr><td style="padding:32px 32px 8px">
@@ -136,7 +140,7 @@ export function correoCliente(v, aj) {
 </div>`;
 
   const asunto = llenar(aj.asunto_cliente || "{cliente}, te ayudamos con tu {servicio}", v);
-  const texto = `Hola, ${primerNombre(v.cliente)}:\n\n${llenar(aj.mensaje_cliente, v)}\n\n` +
+  const texto = `Hola, ${saludo(v)}:\n\n${llenar(aj.mensaje_cliente, v)}\n\n` +
     `${v.servicio} (${v.linea}): ${cuando(v)}.\n\n` +
     (wa ? `Escríbenos por WhatsApp: https://wa.me/${wa}\n` : "") +
     `o responde este correo.\n\nTu equipo de ${negocio}\n\n` +
@@ -154,7 +158,7 @@ export function correoAdmin(nuevos, otros, sugerencias, aj, panelUrl) {
     const wa = numeroWa(v.telefono);
     const vencido = v.dias_restantes < 0;
     const sug = (sugerencias[v.cliente_id] ?? []).slice(0, 3);
-    const msgWa = `Hola, ${primerNombre(v.cliente)}. ${llenar(aj.mensaje_cliente, v)}`;
+    const msgWa = `Hola, ${saludo(v)}. ${llenar(aj.mensaje_cliente, v)}`;
     return `
 <tr><td style="padding:0 28px 18px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-left:6px solid ${vencido ? "#c0392b" : DORADO};border-radius:12px">
@@ -230,7 +234,7 @@ const logro = (t) =>
 
 export function correoFinalizado(t, aj) {
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
-  const nombre = primerNombre(t.cliente);
+  const nombre = saludo(t);
   const resenas = aj.enlace_resenas || RESENAS_DEFECTO;
   const wa = numeroWa(aj.whatsapp_negocio);
   const textoWa = `Hola, soy ${t.cliente}. Tengo una pregunta sobre mi ${t.servicio}.`;

@@ -129,7 +129,7 @@ function llenarPlantilla(plantilla, v) {
 function enlaceWhatsApp(v) {
   const num = telefonoWa(v.telefono);
   if (!num) return "";
-  const msg = `Hola, ${((p) => p.charAt(0) + p.slice(1).toLowerCase())(String(v.cliente).split(/\s+/)[0])}. ` + llenarPlantilla(datos.ajustes.mensaje_cliente ||
+  const msg = `Hola, ${primerNombre(v.cliente_nombre1 || v.cliente)}. ` + llenarPlantilla(datos.ajustes.mensaje_cliente ||
     `Te escribimos de ${NEGOCIO.nombre}: tu {servicio} ({linea}) {cuando}.`, v);
   return `<a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
 }
@@ -348,13 +348,13 @@ $("#btn-csv").addEventListener("click", () => {
 function pintarClientes() {
   const q = normaliza($("#buscar-cliente").value);
   const filas = datos.clientes.filter((c) => !q ||
-    normaliza([c.nombre, c.documento, c.telefono, c.email].join(" ")).includes(q));
+    normaliza([c.nombre, c.nombre1, c.nombre2, c.apellido1, c.apellido2, c.documento, c.telefono, c.email].join(" ")).includes(q));
   const nTram = (id) => datos.tramites.filter((t) => t.cliente_id === id).length;
   $("#tabla-clientes").innerHTML = `
     <thead><tr><th>Cliente</th><th>Negocio</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Establec.</th><th>Trámites</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((c) => `
       <tr class="${c.activo ? "" : "inactivo"}">
-        <td>${esc(c.nombre)}</td>
+        <td>${esc(c.nombre)}${c.razon_social && c.nombre1 ? `<small class="sutil">${esc([c.nombre1, c.nombre2, c.apellido1, c.apellido2].filter(Boolean).join(" "))}</small>` : ""}</td>
         <td>${esc(tipoNegocio(c.tipo_negocio_id)?.nombre)}</td>
         <td>${esc(c.tipo_documento)} ${esc(c.documento)}</td>
         <td>${esc(c.telefono)}</td>
@@ -475,7 +475,6 @@ function formCliente(c = {}) {
   abrirModal(c.id ? "Editar cliente" : "Nuevo cliente", `
     <div class="rejilla">
       <h3 class="seccion ancho">Datos del cliente</h3>
-      <label class="ancho">Nombre o razón social *<input name="nombre" required class="mayus" value="${esc(c.nombre)}"></label>
       <label class="ancho">Tipo de negocio<select name="tipo_negocio_id"><option value="">Sin definir</option>${datos.tiposNegocio
         .filter((t) => t.activo || t.id === c.tipo_negocio_id).map((t) =>
         `<option value="${t.id}" ${t.id === c.tipo_negocio_id ? "selected" : ""}>${esc(t.nombre)}</option>`).join("")}</select></label>
@@ -485,6 +484,13 @@ function formCliente(c = {}) {
         <label>Número de documento<input name="documento" inputmode="numeric" placeholder="Sin puntos ni espacios" value="${esc(numDoc)}"></label>
         <label class="dv" ${(c.tipo_documento ?? "CC") === "NIT" ? "" : "hidden"}>DV<input name="dv" inputmode="numeric" maxlength="1" value="${esc(dvDoc)}"></label>
       </div>
+      ${c.id && !c.nombre1 && !c.apellido1 && !c.razon_social ? `<p class="ancho nota-anterior">Nombre registrado antes: <b>${esc(c.nombre)}</b>. Repártalo en los campos de abajo.</p>` : ""}
+      <label class="ancho" data-razon><span>Razón social <b class="req-nit">*</b></span><input name="razon_social" class="mayus" placeholder="Solo empresas (NIT). Ej.: PANADERÍA EL SOL S.A.S." value="${esc(c.razon_social)}"></label>
+      <p class="ancho sutil etiqueta-persona" style="margin:0 0 -8px"><b>Nombre de la persona</b> <span class="solo-nit">(contacto o representante legal)</span></p>
+      <label><span>Primer nombre <b class="req-persona">*</b></span><input name="nombre1" class="mayus" autocomplete="off" value="${esc(c.nombre1)}"></label>
+      <label>Segundo nombre<input name="nombre2" class="mayus" autocomplete="off" value="${esc(c.nombre2)}"></label>
+      <label><span>Primer apellido <b class="req-persona">*</b></span><input name="apellido1" class="mayus" autocomplete="off" value="${esc(c.apellido1)}"></label>
+      <label>Segundo apellido<input name="apellido2" class="mayus" autocomplete="off" value="${esc(c.apellido2)}"></label>
       <h3 class="seccion ancho">Contacto</h3>
       <label>Celular / WhatsApp<input name="telefono" inputmode="tel" placeholder="10 dígitos, ej. 3001234567" value="${esc(c.telefono)}"></label>
       <label>Correo<input name="email" type="email" value="${esc(c.email)}"></label>
@@ -523,8 +529,17 @@ function formCliente(c = {}) {
     }
     const telefono = celularNormalizado(f.get("telefono"));
     if (telefono && telefono.length !== 10) throw new Validacion("El celular debe tener 10 dígitos, por ejemplo 3001234567.");
+    const parte = (k) => (texto(f, k) ?? "").replace(/\s+/g, " ").toUpperCase() || null;
+    const partes = { nombre1: parte("nombre1"), nombre2: parte("nombre2"), apellido1: parte("apellido1"),
+      apellido2: parte("apellido2"), razon_social: parte("razon_social") };
+    if (tipo === "NIT" && !partes.razon_social) throw new Validacion("Escriba la razón social de la empresa.");
+    if (tipo !== "NIT" && (!partes.nombre1 || !partes.apellido1)) throw new Validacion("Escriba al menos el primer nombre y el primer apellido.");
+    if ((partes.nombre1 && !partes.apellido1) || (!partes.nombre1 && partes.apellido1))
+      throw new Validacion("Escriba el primer nombre y el primer apellido de la persona (o deje ambos vacíos).");
     const fila = {
-      nombre: (texto(f, "nombre") ?? "").replace(/\s+/g, " ").toUpperCase(), tipo_documento: tipo, documento,
+      ...partes,
+      nombre: partes.razon_social ?? [partes.nombre1, partes.nombre2, partes.apellido1, partes.apellido2].filter(Boolean).join(" "),
+      tipo_documento: tipo, documento,
       telefono: telefono || null, email: texto(f, "email")?.toLowerCase() ?? null,
       ...leerDireccion(f),
       notas: texto(f, "notas"), activo: f.get("activo") === "on",
@@ -547,7 +562,13 @@ function formCliente(c = {}) {
   });
   activarVistaDireccion();
   const form = $("#modal-form");
-  form.tipo_documento.addEventListener("change", () => (form.querySelector(".dv").hidden = form.tipo_documento.value !== "NIT"));
+  const porTipo = () => {
+    const nit = form.tipo_documento.value === "NIT";
+    form.querySelector(".dv").hidden = !nit;
+    form.classList.toggle("es-nit", nit);
+  };
+  form.tipo_documento.addEventListener("change", porTipo);
+  porTipo();
 }
 
 function formEstablecimiento(e) {
@@ -1172,7 +1193,10 @@ const itemsDe = (id) => datos.cotItems.filter((i) => i.cotizacion_id === id).sor
 const venceCot = (c) => sumarDias(c.fecha, c.validez_dias);
 const estadoCot = (c) => ((c.estado === "borrador" || c.estado === "enviada") && venceCot(c) < hoyBogota() ? "vencida" : c.estado);
 const archivoCot = (c) => `Cotizacion ${c.numero} - ${c.cliente_nombre}`.replace(/[\\/:*?"<>|]/g, "");
-const primerNombre = (n) => ((p) => p.charAt(0) + p.slice(1).toLowerCase())(String(n ?? "").trim().split(/\s+/)[0] || "");
+function primerNombre(n) {
+  const p = String(n ?? "").trim().split(/\s+/)[0] || "";
+  return p.charAt(0) + p.slice(1).toLowerCase();
+}
 
 function pintarCotizaciones() {
   const lista = datos.cotizaciones;
@@ -1466,7 +1490,7 @@ function duplicarCotizacion(c) {
 async function cotizacionWhatsApp(c) {
   const its = itemsDe(c.id).filter((i) => i.tipo !== "terceros");
   const negocio = datos.ajustes.nombre_negocio || NEGOCIO.nombre;
-  const msg = `Hola, ${primerNombre(c.cliente_nombre)}. Te compartimos la cotización ${c.numero} de ${negocio}:\n\n` +
+  const msg = `Hola, ${primerNombre(datos.clientes.find((x) => x.id === c.cliente_id)?.nombre1 || c.cliente_nombre)}. Te compartimos la cotización ${c.numero} de ${negocio}:\n\n` +
     its.map((i) => `• ${i.descripcion}`).join("\n") +
     `\n\nValor total: ${pesos(c.total)}\nVálida hasta el ${fecha(venceCot(c))}.\n\n` +
     `Te enviamos el PDF por aquí mismo. ¿Te ayudamos a empezar?`;

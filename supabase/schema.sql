@@ -95,6 +95,12 @@ create table if not exists public.clientes (
   actualizado_en  timestamptz not null default now()
 );
 alter table public.clientes add column if not exists recibir_avisos boolean not null default true;
+-- Nombre de la persona por partes (2026-12-16) y razón social aparte. "nombre" se arma solo (ver normalizar_cliente).
+alter table public.clientes add column if not exists nombre1      text;
+alter table public.clientes add column if not exists nombre2      text;
+alter table public.clientes add column if not exists apellido1    text;
+alter table public.clientes add column if not exists apellido2    text;
+alter table public.clientes add column if not exists razon_social text;
 -- Dirección normalizada: las partes elegidas en las listas del panel (tipo de vía, número, letra, etc.).
 alter table public.clientes add column if not exists direccion_partes jsonb;
 alter table public.clientes alter column ciudad set default 'Bogotá D.C.';
@@ -319,6 +325,7 @@ select
   t.id                 as tramite_id,
   t.cliente_id,
   c.nombre             as cliente,
+  c.nombre1            as cliente_nombre1,
   c.telefono,
   c.email,
   c.recibir_avisos,
@@ -829,3 +836,52 @@ grant select, insert, update, delete on public.carpetas, public.carpeta_items to
 grant usage, select on all sequences in schema public to authenticated;
 grant all on public.carpetas, public.carpeta_items to service_role;
 revoke all on public.carpetas, public.carpeta_items from anon;
+
+-- =====================================================================
+-- 2026-12-16 · NOMBRE DEL CLIENTE POR PARTES Y RAZÓN SOCIAL
+-- Primer nombre, segundo nombre, primer apellido y segundo apellido de la persona,
+-- y la razón social aparte (empresas). "nombre" se arma solo para listas, correos
+-- y cotizaciones: la razón social si la hay; si no, el nombre completo de la persona.
+-- =====================================================================
+create or replace function public.normalizar_cliente()
+returns trigger language plpgsql as $$
+declare
+  limpio text;
+begin
+  if tg_table_name = 'clientes' then
+    new.nombre1      := nullif(upper(btrim(regexp_replace(coalesce(new.nombre1, ''), '\s+', ' ', 'g'))), '');
+    new.nombre2      := nullif(upper(btrim(regexp_replace(coalesce(new.nombre2, ''), '\s+', ' ', 'g'))), '');
+    new.apellido1    := nullif(upper(btrim(regexp_replace(coalesce(new.apellido1, ''), '\s+', ' ', 'g'))), '');
+    new.apellido2    := nullif(upper(btrim(regexp_replace(coalesce(new.apellido2, ''), '\s+', ' ', 'g'))), '');
+    new.razon_social := nullif(upper(btrim(regexp_replace(coalesce(new.razon_social, ''), '\s+', ' ', 'g'))), '');
+    if new.razon_social is not null or new.nombre1 is not null or new.apellido1 is not null then
+      new.nombre := coalesce(new.razon_social, concat_ws(' ', new.nombre1, new.nombre2, new.apellido1, new.apellido2));
+    end if;
+  end if;
+  new.nombre    := upper(btrim(regexp_replace(new.nombre, '\s+', ' ', 'g')));
+  new.direccion := nullif(upper(btrim(regexp_replace(coalesce(new.direccion, ''), '\s+', ' ', 'g'))), '');
+  new.ciudad    := nullif(upper(btrim(coalesce(new.ciudad, ''))), '');
+  if tg_table_name = 'clientes' then
+    new.email     := nullif(lower(btrim(coalesce(new.email, ''))), '');
+    new.telefono  := nullif(right(regexp_replace(coalesce(new.telefono, ''), '\D', '', 'g'), 10), '');
+    new.documento := nullif(upper(regexp_replace(coalesce(new.documento, ''), '[\s.,]', '', 'g')), '');
+  end if;
+  return new;
+end;
+$$;
+
+-- Clientes que ya existían (solo los que aún no tienen las partes):
+-- con NIT → el nombre pasa a razón social; personas → se reparte el nombre
+-- (2 palabras: nombre y apellido; 3: nombre y dos apellidos; 4: dos nombres y dos apellidos).
+-- Conviene revisarlos en el panel: los nombres compuestos pueden quedar repartidos distinto.
+update public.clientes set razon_social = nombre
+where tipo_documento = 'NIT' and razon_social is null and nombre1 is null and apellido1 is null;
+
+update public.clientes c set
+  nombre1   = p[1],
+  nombre2   = case when array_length(p, 1) >= 4 then p[2] end,
+  apellido1 = case array_length(p, 1) when 2 then p[2] when 3 then p[2] else p[3] end,
+  apellido2 = case array_length(p, 1) when 3 then p[3] when 4 then p[4] end
+from (select id, regexp_split_to_array(btrim(nombre), '\s+') as p from public.clientes) x
+where x.id = c.id and c.tipo_documento <> 'NIT' and c.razon_social is null and c.nombre1 is null
+  and c.apellido1 is null and array_length(x.p, 1) between 2 and 4;
