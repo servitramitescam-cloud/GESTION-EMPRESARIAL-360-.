@@ -19,6 +19,42 @@ export function fechaLarga(iso) {
   const [a, m, d] = iso.slice(0, 10).split("-").map(Number);
   return new Date(a, m - 1, d).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
 }
+// Festivos de Colombia (Ley 51 de 1983, «Ley Emiliani»): fijos, trasladados al lunes y los de Semana Santa.
+const festivosCache = {};
+export function festivosColombia(anio) {
+  if (festivosCache[anio]) return festivosCache[anio];
+  const f = (m, d) => new Date(Date.UTC(anio, m - 1, d));
+  const alLunes = (d) => { const x = new Date(d); while (x.getUTCDay() !== 1) x.setUTCDate(x.getUTCDate() + 1); return x; };
+  // Domingo de Pascua (algoritmo de Meeus/Butcher).
+  const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100, d = Math.floor(b / 4), e = b % 4;
+  const g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 19 * l) / 433);
+  const mes = Math.floor((h + l - 7 * m + 90) / 25), dia = (h + l - 7 * m + 33 * mes + 19) % 32;
+  const pascua = f(mes, dia);
+  const masPascua = (n) => { const x = new Date(pascua); x.setUTCDate(x.getUTCDate() + n); return x; };
+  const lista = [
+    f(1, 1), f(5, 1), f(7, 20), f(8, 7), f(12, 8), f(12, 25),
+    ...[[1, 6], [3, 19], [6, 29], [8, 15], [10, 12], [11, 1], [11, 11]].map(([mm, dd]) => alLunes(f(mm, dd))),
+    masPascua(-3), masPascua(-2), masPascua(43), masPascua(64), masPascua(71),
+  ];
+  return (festivosCache[anio] = new Set(lista.map((x) => x.toISOString().slice(0, 10))));
+}
+export function esDiaHabil(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  return dia !== 0 && dia !== 6 && !festivosColombia(a).has(iso);
+}
+// Suma días hábiles (sin sábados, domingos ni festivos de Colombia).
+export function sumarDiasHabiles(iso, dias) {
+  const [a, m, d] = iso.slice(0, 10).split("-").map(Number);
+  const x = new Date(Date.UTC(a, m - 1, d));
+  let n = Number(dias || 0);
+  while (n > 0) {
+    x.setUTCDate(x.getUTCDate() + 1);
+    if (esDiaHabil(x.toISOString().slice(0, 10))) n--;
+  }
+  return x.toISOString().slice(0, 10);
+}
 export function sumarDias(iso, dias) {
   const [a, m, d] = iso.slice(0, 10).split("-").map(Number);
   const f = new Date(Date.UTC(a, m - 1, d + Number(dias || 0)));
@@ -100,7 +136,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   const negocio = aj.nombre_negocio || "Gestión Empresarial 360";
   const t = calcularTotales(items, cot.iva_pct, cot.descuento);
   const dias = Number(cot.validez_dias) || 15;
-  const vence = sumarDias(cot.fecha, dias);
+  const vence = sumarDiasHabiles(cot.fecha, dias);
   // «Preparada para»: la persona como título y la razón social debajo.
   const titular = cot.cliente_persona || cot.cliente_razon || cot.cliente_nombre;
   const empresa = cot.cliente_razon && cot.cliente_razon !== titular ? cot.cliente_razon : "";
@@ -248,7 +284,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
 
   <div class="meta">
     <div>Fecha de emisión<b>${fechaLarga(cot.fecha)}</b></div>
-    <div>Cotización válida por<b>${dias} ${dias === 1 ? "día" : "días"}</b><small>hasta el ${fechaLarga(vence)}</small></div>
+    <div>Cotización válida por<b>${dias} ${dias === 1 ? "día hábil" : "días hábiles"}</b><small>hasta el ${fechaLarga(vence)}</small></div>
     <div>Valor total<b>${pesos(t.total)}</b></div>
   </div>
 
@@ -270,7 +306,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   <section class="resumen">
     <div>
       <div class="letras">Son: <b>${esc(numeroALetras(t.total).replace(/^./, (x) => x.toUpperCase()))} m/cte.</b></div>
-      <div class="vigencia">⏳ Esta cotización es válida por <b>${dias} ${dias === 1 ? "día" : "días"}</b>, hasta el <b>${fechaLarga(vence)}</b>. Después de esa fecha los valores pueden cambiar.</div>
+      <div class="vigencia">⏳ Esta cotización es válida por <b>${dias} ${dias === 1 ? "día hábil" : "días hábiles"}</b>, hasta el <b>${fechaLarga(vence)}</b>. Después de esa fecha los valores pueden cambiar.</div>
       ${t.obsequios ? `<div class="ahorro">🎁 Incluye obsequios por ${pesos(t.obsequios)}: usted no los paga.</div>` : ""}
       ${cot.notas ? `<div class="obs"><b>Observaciones:</b><br>${parrafos(cot.notas)}</div>` : ""}
     </div>
