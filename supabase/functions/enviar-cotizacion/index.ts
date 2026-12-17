@@ -31,6 +31,15 @@ export default {
     const de = Deno.env.get("COTIZACION_EMAIL_DE") || `${negocio} <cotizaciones@servitramitescamaradecomercio.com>`;
     const respuesta = CORREO.test(String(aj?.correo_negocio ?? "").trim()) ? String(aj.correo_negocio).trim() : undefined;
 
+    // Versión en texto plano: los correos con solo HTML parecen publicidad para Gmail.
+    const textoPlano = String(html)
+      .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, url, t) => `${t.replace(/<[^>]+>/g, "").trim()} (${url})`)
+      .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#9829;/g, "♥").replace(/&[a-z#0-9]+;/gi, "")
+      .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
+
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${clave}`, "Content-Type": "application/json" },
@@ -40,6 +49,7 @@ export default {
         ...(respuesta ? { reply_to: respuesta, bcc: [respuesta] } : {}),
         subject: String(asunto || `Cotización ${cot.numero} · ${negocio}`).slice(0, 200),
         html: String(html),
+        text: textoPlano,
         attachments: [{ filename: String(nombre_pdf || `Cotizacion ${cot.numero}.pdf`).replace(/[\\/:*?"<>|]/g, ""), content: String(pdf_base64) }],
       }),
     });
