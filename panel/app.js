@@ -17,7 +17,7 @@ const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado:
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
 const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {},
-  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [], cotizaciones: [], cotItems: [] };
+  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [], cotizaciones: [], cotItems: [], carpetas: [], carpetaItems: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -248,7 +248,7 @@ document.addEventListener("visibilitychange", () => {
 async function recargar() {
   try {
     const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins, establecimientos,
-      cotizaciones, cotItems] = await Promise.all([
+      cotizaciones, cotItems, carpetas, carpetaItems] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
       todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
       todo(() => sb.from("servicios").select("*").order("nombre")),
@@ -260,11 +260,13 @@ async function recargar() {
       todo(() => sb.from("establecimientos").select("*").order("nombre")),
       todo(() => sb.from("cotizaciones").select("*").order("consecutivo", { ascending: false })),
       todo(() => sb.from("cotizacion_items").select("*").order("orden")),
+      todo(() => sb.from("carpetas").select("*").order("nombre")),
+      todo(() => sb.from("carpeta_items").select("*").order("orden")),
     ]);
     const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
     Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
-      tiposNegocio, sugerencias, admins, establecimientos, cotizaciones, cotItems });
+      tiposNegocio, sugerencias, admins, establecimientos, cotizaciones, cotItems, carpetas, carpetaItems });
   } catch (err) {
     console.error(err);
     const { data: { session } } = await sb.auth.getSession();
@@ -282,6 +284,7 @@ async function recargar() {
   pintarTramites();
   pintarCotizaciones();
   pintarCatalogo();
+  pintarCarpetas();
   pintarVentas();
   pintarAjustes();
   pintarAdmins();
@@ -671,7 +674,7 @@ function pintarCatalogo() {
       ${servs.map((s) => `
       <tr class="${s.activo ? "" : "inactivo"}">
         <td style="padding-left:28px">${esc(s.nombre)}${s.activo ? "" : " (inactivo)"}</td>
-        <td>${vigenciaTexto(s.vigencia_meses)}</td>
+        <td>${vigenciaTexto(s.vigencia_meses)}${s.precio_variable ? `<small class="sutil" title="${esc(s.precio_nota ?? "")}">Precio variable</small>` : ""}</td>
         <td>${s.vigencia_meses == null ? "—" : `${s.dias_aviso} días antes`}</td>
         <td><input class="precio" type="number" min="0" step="1" data-precio="${s.id}" data-campo="precio" aria-label="Honorarios de ${esc(s.nombre)}" placeholder="$" value="${s.precio != null ? Math.round(s.precio) : ""}"></td>
         <td><input class="precio" type="number" min="0" step="1" data-precio="${s.id}" data-campo="costo_terceros" aria-label="Tasas de ${esc(s.nombre)}" placeholder="$" value="${s.costo_terceros != null ? Math.round(s.costo_terceros) : ""}"></td>
@@ -733,6 +736,8 @@ function formServicio(s = {}) {
       <label>Tasas o derechos de la entidad ($)<input type="number" min="0" step="1" name="costo_terceros" value="${esc(s.costo_terceros != null ? Math.round(s.costo_terceros) : "")}">
         <small>Opcional. Se cotiza aparte, sin IVA.</small></label>
       <label class="ancho">Descripción para la cotización<input name="descripcion" placeholder="Ej.: Incluye revisión de documentos y radicación" value="${esc(s.descripcion)}"></label>
+      <label class="check ancho"><input type="checkbox" name="precio_variable" ${s.precio_variable ? "checked" : ""}> El precio es variable (el de arriba es una referencia y al cotizar se confirma)</label>
+      <label class="ancho">¿De qué depende el precio? (opcional)<input name="precio_nota" placeholder="Ej.: Depende del número de empleados" value="${esc(s.precio_nota)}"></label>
       <label class="check"><input type="checkbox" name="no_vence" ${noVence ? "checked" : ""}> El documento no vence</label>
       <label class="check"><input type="checkbox" name="activo" ${s.activo === false ? "" : "checked"}> Activo</label>
     </div>`,
@@ -748,6 +753,7 @@ function formServicio(s = {}) {
       precio: f.get("precio") === "" ? null : Number(f.get("precio")),
       costo_terceros: f.get("costo_terceros") === "" ? null : Number(f.get("costo_terceros")),
       descripcion: texto(f, "descripcion"),
+      precio_variable: f.get("precio_variable") === "on", precio_nota: texto(f, "precio_nota"),
     };
     const { error } = s.id
       ? await sb.from("servicios").update(fila).eq("id", s.id)
@@ -763,6 +769,7 @@ const COLUMNAS = [
   ["linea", "Línea"], ["servicio", "Servicio"], ["descripcion", "Descripción para la cotización"],
   ["precio", "Honorarios ($)"], ["costo_terceros", "Tasas o derechos de la entidad ($)"],
   ["vigencia_meses", "Duración del documento (meses)"], ["dias_aviso", "Avisar (días antes)"], ["activo", "Activo (SI/NO)"],
+  ["precio_variable", "Precio variable (SI/NO)"], ["precio_nota", "Nota del precio variable"],
 ];
 $("#btn-plantilla-servicios").addEventListener("click", async () => {
   try {
@@ -770,10 +777,10 @@ $("#btn-plantilla-servicios").addEventListener("click", async () => {
     const filas = datos.servicios.map((s) => ({
       linea: linea(s.linea_id)?.nombre ?? "", servicio: s.nombre, descripcion: s.descripcion ?? "",
       precio: s.precio != null ? Math.round(s.precio) : "", costo_terceros: s.costo_terceros != null ? Math.round(s.costo_terceros) : "",
-      vigencia_meses: s.vigencia_meses ?? "", dias_aviso: s.dias_aviso ?? "", activo: s.activo ? "SI" : "NO",
+      vigencia_meses: s.vigencia_meses ?? "", dias_aviso: s.dias_aviso ?? "", activo: s.activo ? "SI" : "NO", precio_variable: s.precio_variable ? "SI" : "NO", precio_nota: s.precio_nota ?? "",
     }));
     const hoja = XLSX.utils.aoa_to_sheet([COLUMNAS.map((c) => c[1]), ...filas.map((f) => COLUMNAS.map(([k]) => f[k]))]);
-    hoja["!cols"] = [24, 40, 50, 16, 18, 18, 14, 12].map((wch) => ({ wch }));
+    hoja["!cols"] = [24, 40, 50, 16, 18, 18, 14, 12, 14, 36].map((wch) => ({ wch }));
     const ayuda = XLSX.utils.aoa_to_sheet([
       ["Cómo llenar la plantilla de servicios"], [""],
       ["Línea", "Grupo del servicio (ej.: Cámara de Comercio, Bomberos, RUNT). Si no existe, se crea."],
@@ -784,6 +791,8 @@ $("#btn-plantilla-servicios").addEventListener("click", async () => {
       ["Duración (meses)", "Cada cuánto vence el documento (12 = un año). Vacío = no vence."],
       ["Avisar (días antes)", "Con cuántos días de anticipación se avisa el vencimiento. Vacío = el valor de Ajustes."],
       ["Activo", "SI o NO. Los servicios en NO no salen al cotizar ni al crear trámites."],
+      ["Precio variable", "SI si el precio cambia según el cliente: el valor de Honorarios queda como referencia («desde») y al cotizar se confirma."],
+      ["Nota del precio", "Opcional. De qué depende el precio (ej.: número de empleados, área del local)."],
       [""], ["No cambie los títulos de la primera fila. Para borrar un servicio, márquelo NO en Activo."],
     ]);
     ayuda["!cols"] = [{ wch: 22 }, { wch: 100 }];
@@ -833,7 +842,9 @@ $("#archivo-servicios").addEventListener("change", async (e) => {
       filas.push({ linea: String(f.linea).replace(/\s+/g, " "), nombre: String(f.servicio).replace(/\s+/g, " "),
         descripcion: f.descripcion ? String(f.descripcion) : null, precio, costo_terceros: terceros, vigencia_meses: meses,
         dias_aviso: dias ?? (datos.ajustes.dias_aviso_defecto ?? 15),
-        activo: !/^(no|n|0|false)$/i.test(normaliza(f.activo ?? "")) });
+        activo: !/^(no|n|0|false)$/i.test(normaliza(f.activo ?? "")),
+        ...("precio_variable" in f ? { precio_variable: /^(si|s|1|true|x)$/i.test(normaliza(f.precio_variable ?? "")) } : {}),
+        ...("precio_nota" in f ? { precio_nota: f.precio_nota ? String(f.precio_nota) : null } : {}) });
     });
     if (!filas.length) return aviso(errores[0] ?? "El archivo no tiene servicios. Use la plantilla descargada.", "advertencia");
     const buscaLinea = (nombre) => datos.lineas.find((l) => normaliza(l.nombre) === normaliza(nombre));
@@ -865,6 +876,96 @@ $("#archivo-servicios").addEventListener("change", async (e) => {
   }
   await recargar();
 });
+
+// ---------------------------------------------------------------- carpetas (combos de servicios)
+const itemsCarpeta = (id) => datos.carpetaItems.filter((x) => x.carpeta_id === id).sort((a, b) => a.orden - b.orden);
+function valorCarpeta(id) {
+  return itemsCarpeta(id).reduce((acc, x) => acc + (x.obsequio ? 0 : (Number(servicio(x.servicio_id)?.precio) || 0) * Number(x.cantidad)), 0);
+}
+function pintarCarpetas() {
+  $("#tabla-carpetas").innerHTML = `
+    <thead><tr><th>Carpeta</th><th>Servicios que incluye</th><th class="der">Suma</th><th class="der">Precio especial</th><th></th></tr></thead>
+    <tbody>${datos.carpetas.length ? datos.carpetas.map((k) => `
+      <tr class="${k.activo ? "" : "inactivo"}">
+        <td><b>${esc(k.nombre)}</b>${k.descripcion ? `<small class="sutil">${esc(k.descripcion)}</small>` : ""}</td>
+        <td>${itemsCarpeta(k.id).map((x) => `${esc(servicio(x.servicio_id)?.nombre ?? "")}${Number(x.cantidad) !== 1 ? ` ×${Number(x.cantidad)}` : ""}${x.obsequio ? " 🎁" : ""}`).join("<br>") || "—"}</td>
+        <td class="dinero">${pesos(valorCarpeta(k.id))}</td>
+        <td class="dinero">${k.precio_especial != null ? pesos(k.precio_especial) : "—"}</td>
+        <td><button class="btn mini" data-editar-carpeta="${k.id}">Editar</button></td>
+      </tr>`).join("") : `<tr><td colspan="5" class="vacio">Aún no hay carpetas. Cree la primera con «+ Nueva carpeta».</td></tr>`}
+    </tbody>`;
+}
+$("#btn-nueva-carpeta").addEventListener("click", () => formCarpeta());
+
+function filaCarpeta(x = {}) {
+  const li = document.createElement("div");
+  li.className = "item carpeta-item";
+  const lin = servicio(x.servicio_id)?.linea_id;
+  li.innerHTML = `
+    <select name="linea_id" aria-label="Línea"><option value="">— Línea —</option>${datos.lineas.filter((l) => l.activo || l.id === lin)
+      .map((l) => `<option value="${l.id}" ${l.id === lin ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select>
+    <select name="servicio_id" required aria-label="Servicio">${opcionesServicioCot(lin, x.servicio_id)}</select>
+    <input name="cantidad" type="number" min="0.01" step="any" required aria-label="Cantidad" value="${esc(x.cantidad ?? 1)}">
+    <label class="check regalo"><input type="checkbox" name="obsequio" ${x.obsequio ? "checked" : ""}> 🎁 Obsequio</label>
+    <button type="button" class="btn icono" data-quitar-item title="Quitar"><i class="fa-solid fa-trash-can"></i></button>`;
+  return li;
+}
+function formCarpeta(k = {}) {
+  if (!datos.servicios.length) return aviso("Primero cree servicios en el Catálogo.", "advertencia");
+  abrirModal(k.id ? "Editar carpeta" : "Nueva carpeta", `
+    <div class="rejilla">
+      <label class="ancho">Nombre de la carpeta *<input name="nombre" required placeholder="Ej.: Carpeta apertura de negocio" value="${esc(k.nombre)}"></label>
+      <label class="ancho">Descripción (opcional)<input name="descripcion" value="${esc(k.descripcion)}"></label>
+      <h3 class="seccion ancho">Servicios de la carpeta</h3>
+      <div class="ancho items-editor">
+        <div id="carpeta-lista"></div>
+        <div class="items-acciones"><button type="button" class="btn mini" id="carpeta-mas">+ Agregar servicio</button></div>
+      </div>
+      <label>Precio especial de la carpeta ($)<input type="number" min="0" step="1" name="precio_especial" value="${esc(k.precio_especial != null ? Math.round(k.precio_especial) : "")}">
+        <small>Opcional. Si es menor que la suma, la diferencia sale como descuento en la cotización.</small></label>
+      <div><p class="sutil" style="margin:0">Suma de los servicios (sin obsequios)</p><b id="carpeta-suma" style="font-size:1.2rem"></b></div>
+      <label class="check ancho"><input type="checkbox" name="activo" ${k.activo === false ? "" : "checked"}> Activa (se puede usar al cotizar)</label>
+    </div>`,
+  async (f) => {
+    const filas = [...document.querySelectorAll("#carpeta-lista .item")].map((d, n) => ({
+      servicio_id: Number(d.querySelector("[name=servicio_id]").value), cantidad: Number(d.querySelector("[name=cantidad]").value) || 1,
+      obsequio: d.querySelector("[name=obsequio]").checked, orden: n + 1,
+    })).filter((x) => x.servicio_id);
+    if (!filas.length) throw new Validacion("Agregue al menos un servicio a la carpeta.");
+    const fila = { nombre: texto(f, "nombre"), descripcion: texto(f, "descripcion"), activo: f.get("activo") === "on",
+      precio_especial: f.get("precio_especial") === "" ? null : Number(f.get("precio_especial")) };
+    let id = k.id;
+    if (id) {
+      const { error } = await sb.from("carpetas").update(fila).eq("id", id);
+      if (error) throw error;
+      const { error: e2 } = await sb.from("carpeta_items").delete().eq("carpeta_id", id);
+      if (e2) throw e2;
+    } else {
+      const { data, error } = await sb.from("carpetas").insert(fila).select("id").single();
+      if (error) throw error;
+      id = data.id;
+    }
+    const { error: e3 } = await sb.from("carpeta_items").insert(filas.map((x) => ({ ...x, carpeta_id: id })));
+    if (e3) throw e3;
+    aviso("Carpeta guardada");
+  });
+  const lista = $("#carpeta-lista");
+  const suma = () => {
+    const t = [...lista.querySelectorAll(".item")].reduce((acc, d) => acc + (d.querySelector("[name=obsequio]").checked ? 0
+      : (Number(servicio(Number(d.querySelector("[name=servicio_id]").value))?.precio) || 0) * (Number(d.querySelector("[name=cantidad]").value) || 0)), 0);
+    $("#carpeta-suma").textContent = pesos(t);
+  };
+  (k.id ? itemsCarpeta(k.id) : [{}]).forEach((x) => lista.append(filaCarpeta(x)));
+  suma();
+  $("#carpeta-mas").addEventListener("click", () => { lista.append(filaCarpeta()); suma(); });
+  lista.addEventListener("change", (e) => {
+    if (e.target.name === "linea_id")
+      e.target.closest(".item").querySelector("[name=servicio_id]").innerHTML = opcionesServicioCot(Number(e.target.value) || null);
+    suma();
+  });
+  lista.addEventListener("input", suma);
+  lista.addEventListener("click", (e) => { if (e.target.closest("[data-quitar-item]")) { e.target.closest(".item").remove(); suma(); } });
+}
 
 // ---------------------------------------------------------------- ventas
 function pintarVentas() {
@@ -1123,7 +1224,7 @@ function opcionesServicioCot(lineaId, sel) {
   if (!lineaId) return `<option value="">— Escribir a mano —</option>`;
   return `<option value="">— Elija el servicio —</option>` + datos.servicios
     .filter((s) => s.linea_id === lineaId && (s.activo || s.id === sel)).map((s) =>
-    `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.nombre)}${s.precio != null ? " · " + pesos(s.precio) : " · sin precio"}</option>`).join("");
+    `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.nombre)}${s.precio_variable ? ` · variable${s.precio != null ? " desde " + pesos(s.precio) : ""}` : s.precio != null ? " · " + pesos(s.precio) : " · sin precio"}</option>`).join("");
 }
 
 function filaItem(i = {}) {
@@ -1134,9 +1235,11 @@ function filaItem(i = {}) {
       .filter((l) => l.activo || l.id === servicio(i.servicio_id)?.linea_id).map((l) =>
       `<option value="${l.id}" ${l.id === servicio(i.servicio_id)?.linea_id ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select>
       <select name="servicio_id" aria-label="Servicio">${opcionesServicioCot(servicio(i.servicio_id)?.linea_id, i.servicio_id)}</select></div>
-    <div class="desc"><input name="descripcion" required placeholder="Descripción *" aria-label="Descripción">
+    <div class="desc">${i.carpeta ? `<span class="tag-carpeta"><i class="fa-solid fa-folder-open"></i> ${esc(i.carpeta)}</span>` : ""}
+      <input name="descripcion" required placeholder="Descripción *" aria-label="Descripción">
       <input name="detalle" placeholder="Detalle (opcional)" aria-label="Detalle"></div>
-    <select name="tipo" aria-label="Tipo"><option value="honorarios">Honorarios</option><option value="terceros">Tasa / derecho</option></select>
+    <div class="sel"><select name="tipo" aria-label="Tipo"><option value="honorarios">Honorarios</option><option value="terceros">Tasa / derecho</option></select>
+      <label class="check regalo"><input type="checkbox" name="obsequio"> 🎁 Obsequio</label></div>
     <input name="cantidad" type="number" min="0.01" step="any" required aria-label="Cantidad">
     <input name="valor_unitario" type="number" min="0" step="1" required aria-label="Valor unitario" placeholder="$">
     <div class="subtotal"></div>
@@ -1144,6 +1247,8 @@ function filaItem(i = {}) {
   div.querySelector("[name=descripcion]").value = i.descripcion ?? "";
   div.querySelector("[name=detalle]").value = i.detalle ?? "";
   div.querySelector("[name=tipo]").value = i.tipo || "honorarios";
+  div.querySelector("[name=obsequio]").checked = !!i.obsequio;
+  if (i.carpeta) div.dataset.carpeta = i.carpeta;
   div.querySelector("[name=cantidad]").value = i.cantidad ?? 1;
   div.querySelector("[name=valor_unitario]").value = i.valor_unitario != null ? Math.round(i.valor_unitario) : "";
   return div;
@@ -1153,15 +1258,17 @@ function leerItems() {
     const v = (k) => d.querySelector(`[name=${k}]`).value;
     return { orden: n + 1, servicio_id: v("servicio_id") ? Number(v("servicio_id")) : null, tipo: v("tipo"),
       descripcion: v("descripcion").trim(), detalle: v("detalle").trim() || null,
-      cantidad: Number(v("cantidad")) || 0, valor_unitario: Number(v("valor_unitario")) || 0 };
+      cantidad: Number(v("cantidad")) || 0, valor_unitario: Number(v("valor_unitario")) || 0,
+      obsequio: d.querySelector("[name=obsequio]").checked, carpeta: d.dataset.carpeta || null };
   });
 }
 function pintarTotalesCot() {
   const form = $("#modal-form");
   const items = leerItems();
   document.querySelectorAll("#items-lista .item").forEach((d, n) => {
-    d.querySelector(".subtotal").textContent = pesos(items[n].cantidad * items[n].valor_unitario);
-    d.className = "item " + items[n].tipo;
+    d.querySelector(".subtotal").innerHTML = items[n].obsequio
+      ? `<s>${pesos(items[n].cantidad * items[n].valor_unitario)}</s><br>Obsequio` : pesos(items[n].cantidad * items[n].valor_unitario);
+    d.className = "item " + items[n].tipo + (items[n].obsequio ? " obsequio" : "");
   });
   const t = calcularTotales(items, form.iva_pct.value, form.descuento.value);
   $("#cot-totales").innerHTML = `
@@ -1169,6 +1276,7 @@ function pintarTotalesCot() {
     ${t.descuento ? `<dt>Descuento</dt><dd>− ${pesos(t.descuento)}</dd>` : ""}
     ${Number(form.iva_pct.value) ? `<dt>IVA ${Number(form.iva_pct.value)} %</dt><dd>${pesos(t.iva)}</dd>` : ""}
     ${t.terceros ? `<dt>Tasas y derechos</dt><dd>${pesos(t.terceros)}</dd>` : ""}
+    ${t.obsequios ? `<dt>🎁 Obsequios (no suman)</dt><dd>${pesos(t.obsequios)}</dd>` : ""}
     <dt class="gran">Total</dt><dd class="gran">${pesos(t.total)}</dd>`;
 }
 
@@ -1207,6 +1315,8 @@ function formCotizacion(c = {}, itemsIni = []) {
         <div class="items-acciones">
           <button type="button" class="btn mini" id="item-agregar">+ Agregar servicio</button>
           <button type="button" class="btn mini" id="item-tercero">+ Tasa o derecho de una entidad</button>
+          ${datos.carpetas.some((k) => k.activo) ? `<select id="carpeta-agregar" class="mini"><option value="">📁 Agregar una carpeta…</option>${datos.carpetas
+            .filter((k) => k.activo).map((k) => `<option value="${k.id}">${esc(k.nombre)}</option>`).join("")}</select>` : ""}
         </div>
       </div>
       <div class="ancho totales-cot">
@@ -1279,6 +1389,34 @@ function formCotizacion(c = {}, itemsIni = []) {
   });
   $("#item-agregar").addEventListener("click", () => agregar({}));
   $("#item-tercero").addEventListener("click", () => agregar({ tipo: "terceros", descripcion: "Derechos y tasas · " }));
+  // Carpeta: agrega todos sus servicios (y sus tasas). Si tiene precio especial, la diferencia va como descuento.
+  $("#carpeta-agregar")?.addEventListener("change", (e) => {
+    const k = datos.carpetas.find((x) => x.id === Number(e.target.value));
+    e.target.value = "";
+    if (!k) return;
+    const its = datos.carpetaItems.filter((x) => x.carpeta_id === k.id).sort((a, b) => a.orden - b.orden);
+    if (!its.length) return aviso("Esa carpeta todavía no tiene servicios. Agréguelos en Catálogo → Carpetas.", "advertencia");
+    // Quita la fila vacía inicial, si no se ha usado.
+    listaItems.querySelectorAll(".item").forEach((d) => { if (!d.querySelector("[name=descripcion]").value.trim()) d.remove(); });
+    let suma = 0;
+    const variables = [];
+    for (const x of its) {
+      const s = servicio(x.servicio_id);
+      if (!s) continue;
+      if (s.precio_variable) variables.push(s.nombre);
+      if (!x.obsequio) suma += (Number(s.precio) || 0) * Number(x.cantidad);
+      listaItems.append(filaItem({ servicio_id: s.id, descripcion: s.nombre, detalle: s.descripcion, cantidad: x.cantidad,
+        valor_unitario: s.precio ?? 0, obsequio: x.obsequio, carpeta: k.nombre }));
+      if (Number(s.costo_terceros) > 0) listaItems.append(filaItem({ tipo: "terceros", servicio_id: s.id,
+        descripcion: `Derechos y tasas · ${s.nombre}`, cantidad: x.cantidad, valor_unitario: s.costo_terceros, carpeta: k.nombre }));
+    }
+    if (k.precio_especial != null && suma > Number(k.precio_especial)) {
+      form.descuento.value = Math.round((Number(form.descuento.value) || 0) + suma - Number(k.precio_especial));
+      aviso(`Carpeta agregada con su precio especial: ${pesos(suma - Number(k.precio_especial))} de descuento en honorarios.`, "info");
+    } else aviso(`Carpeta «${k.nombre}» agregada.`, "info");
+    if (variables.length) aviso(`Confirme el valor de: ${variables.join(", ")} (precio variable).`, "advertencia");
+    pintarTotalesCot();
+  });
   form.descuento.addEventListener("input", pintarTotalesCot);
   form.iva_pct.addEventListener("input", pintarTotalesCot);
   listaItems.addEventListener("input", pintarTotalesCot);
@@ -1302,7 +1440,14 @@ function formCotizacion(c = {}, itemsIni = []) {
     fila.querySelector("[name=detalle]").value = fila.querySelector("[name=tipo]").value === "terceros" ? "" : s.descripcion ?? "";
     const precio = fila.querySelector("[name=tipo]").value === "terceros" ? s.costo_terceros : s.precio;
     if (precio != null) fila.querySelector("[name=valor_unitario]").value = Math.round(precio);
-    else aviso(`«${s.nombre}» no tiene precio en el Catálogo. Escríbalo aquí o agréguelo en Catálogo.`, "info");
+    else if (!s.precio_variable) aviso(`«${s.nombre}» no tiene precio en el Catálogo. Escríbalo aquí o agréguelo en Catálogo.`, "info");
+    if (s.precio_variable) {
+      const campo = fila.querySelector("[name=valor_unitario]");
+      campo.classList.add("variable");
+      campo.focus();
+      campo.select();
+      aviso(`«${s.nombre}» tiene precio variable${s.precio_nota ? ` (${s.precio_nota})` : ""}. Escriba el valor para este cliente.`, "advertencia");
+    }
     if (fila.querySelector("[name=tipo]").value !== "terceros" && Number(s.costo_terceros) > 0 &&
       !leerItems().some((i) => i.tipo === "terceros" && i.servicio_id === s.id)) {
       const t = filaItem({ tipo: "terceros", servicio_id: s.id, descripcion: `Derechos y tasas · ${s.nombre}`, valor_unitario: s.costo_terceros });
@@ -1416,6 +1561,7 @@ document.addEventListener("click", (e) => {
   if (d.duplicarCot) duplicarCotizacion(cot("duplicarCot"));
   if (d.tramitesCot) tramitesDesdeCotizacion(cot("tramitesCot"));
   if (d.cotPara) formCotizacion({ cliente_id: id("cotPara") });
+  if (d.editarCarpeta) formCarpeta(datos.carpetas.find((k) => k.id === id("editarCarpeta")));
 });
 
 // ---------------------------------------------------------------- ventana

@@ -385,3 +385,15 @@ dialog.vista-previa iframe { flex: 1; border: 0; width: 100%; background: #e9edf
 .item .sel { display: grid; gap: 6px; }
 input.precio { width: 120px; min-height: 0; padding: 6px 10px; text-align: right; }
 input.precio.guardado { border-color: var(--verde); box-shadow: var(--anillo); }
+
+/* Carpetas y obsequios */
+.subtitulo { margin: 34px 0 10px; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+.subtitulo i { color: var(--verde); }
+.carpeta-item { grid-template-columns: minmax(140px, 1fr) minmax(200px, 1.6fr) 80px 130px 34px !important; align-items: center !important; }
+.check.regalo { font-size: .82rem; font-weight: 600; gap: 6px; white-space: nowrap; }
+.item.obsequio { background: var(--acento-suave); }
+.item.obsequio .subtotal { color: var(--ambar); }
+.item .subtotal s { color: var(--sutil); font-weight: 500; }
+.tag-carpeta { font-size: .75rem; font-weight: 700; color: var(--verde-oscuro); }
+input.variable { border-color: var(--acento); box-shadow: 0 0 0 4px var(--acento-suave); }
+select.mini { width: auto; min-height: 0; padding: 5px 10px; font-size: .82rem; border-radius: 8px; }
