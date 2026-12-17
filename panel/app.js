@@ -662,7 +662,7 @@ function pintarCatalogo() {
     const servs = datos.servicios.filter((s) => s.linea_id === l.id);
     return `
       <tr class="grupo ${l.activo ? "" : "inactivo"}">
-        <td colspan="5">${esc(l.nombre)}${l.activo ? "" : " (inactiva)"}</td>
+        <td colspan="6">${esc(l.nombre)}${l.activo ? "" : " (inactiva)"}</td>
         <td><div class="acciones-fila">
           <button class="btn mini" data-editar-linea="${l.id}">Editar</button>
           <button class="btn mini" data-servicio-en="${l.id}">+ Servicio</button>
@@ -673,16 +673,31 @@ function pintarCatalogo() {
         <td style="padding-left:28px">${esc(s.nombre)}${s.activo ? "" : " (inactivo)"}</td>
         <td>${vigenciaTexto(s.vigencia_meses)}</td>
         <td>${s.vigencia_meses == null ? "—" : `${s.dias_aviso} días antes`}</td>
-        <td>${s.precio != null ? pesos(s.precio) : "—"}${Number(s.costo_terceros) ? `<small class="sutil">+ ${pesos(s.costo_terceros)} de tasas</small>` : ""}</td>
+        <td><input class="precio" type="number" min="0" step="1" data-precio="${s.id}" data-campo="precio" aria-label="Honorarios de ${esc(s.nombre)}" placeholder="$" value="${s.precio != null ? Math.round(s.precio) : ""}"></td>
+        <td><input class="precio" type="number" min="0" step="1" data-precio="${s.id}" data-campo="costo_terceros" aria-label="Tasas de ${esc(s.nombre)}" placeholder="$" value="${s.costo_terceros != null ? Math.round(s.costo_terceros) : ""}"></td>
         <td>${((n) => `${n} trámite${n === 1 ? "" : "s"}`)(datos.tramites.filter((t) => t.servicio_id === s.id).length)}</td>
         <td><button class="btn mini" data-editar-servicio="${s.id}">Editar</button></td>
-      </tr>`).join("") || `<tr><td colspan="6" class="sutil" style="padding-left:28px">Sin servicios.</td></tr>`}`;
+      </tr>`).join("") || `<tr><td colspan="7" class="sutil" style="padding-left:28px">Sin servicios.</td></tr>`}`;
   }).join("");
   $("#tabla-catalogo").innerHTML = `
-    <thead><tr><th>Línea / servicio</th><th>Duración del documento</th><th>Aviso por correo</th><th>Precio</th><th>Uso</th><th></th></tr></thead>
-    <tbody>${filas || `<tr><td colspan="6" class="vacio">Aún no hay líneas.</td></tr>`}</tbody>`;
+    <thead><tr><th>Línea / servicio</th><th>Duración del documento</th><th>Aviso por correo</th><th>Honorarios ($)</th><th>Tasas entidad ($)</th><th>Uso</th><th></th></tr></thead>
+    <tbody>${filas || `<tr><td colspan="7" class="vacio">Aún no hay líneas.</td></tr>`}</tbody>`;
 }
 $("#btn-nueva-linea").addEventListener("click", () => formLinea());
+// Precios editables directo en la tabla: se guardan al salir de la casilla. Son los que trae la cotización.
+$("#tabla-catalogo").addEventListener("change", async (e) => {
+  const el = e.target.closest("[data-precio]");
+  if (!el) return;
+  const valor = el.value === "" ? null : Math.round(Number(el.value));
+  if (valor != null && !(valor >= 0)) return aviso("Escriba solo números, sin puntos ni signo $.", "advertencia");
+  const { error } = await sb.from("servicios").update({ [el.dataset.campo]: valor }).eq("id", Number(el.dataset.precio));
+  if (error) return (console.error(error), aviso(mensajeError(error), "error"));
+  const s = servicio(Number(el.dataset.precio));
+  if (s) s[el.dataset.campo] = valor;
+  el.classList.add("guardado");
+  setTimeout(() => el.classList.remove("guardado"), 1200);
+  aviso(`Precio de «${s?.nombre ?? "servicio"}» guardado`);
+});
 $("#btn-nuevo-servicio").addEventListener("click", () => formServicio());
 
 function formLinea(l = {}) {
@@ -1103,21 +1118,22 @@ function verCotizacion(c) {
   verDocumento(`Cotización ${c.numero}`, htmlCotizacion(c, itemsDe(c.id), datos.ajustes, { logoDefecto: LOGO_WEB }), archivoCot(c));
 }
 
-// Servicios del catálogo con su precio, agrupados por línea.
-function opcionesServicioCot(sel) {
-  return datos.lineas.map((l) => {
-    const ops = datos.servicios.filter((s) => s.linea_id === l.id && (s.activo || s.id === sel));
-    if (!ops.length) return "";
-    return `<optgroup label="${esc(l.nombre)}">${ops.map((s) => `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.nombre)}${
-      s.precio != null ? " · " + pesos(s.precio) : ""}</option>`).join("")}</optgroup>`;
-  }).join("");
+// Servicios de una línea, con su precio (para la cotización).
+function opcionesServicioCot(lineaId, sel) {
+  if (!lineaId) return `<option value="">— Escribir a mano —</option>`;
+  return `<option value="">— Elija el servicio —</option>` + datos.servicios
+    .filter((s) => s.linea_id === lineaId && (s.activo || s.id === sel)).map((s) =>
+    `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.nombre)}${s.precio != null ? " · " + pesos(s.precio) : " · sin precio"}</option>`).join("");
 }
 
 function filaItem(i = {}) {
   const div = document.createElement("div");
   div.className = "item " + (i.tipo || "honorarios");
   div.innerHTML = `
-    <select name="servicio_id" aria-label="Servicio del catálogo"><option value="">— Escribir a mano —</option>${opcionesServicioCot(i.servicio_id)}</select>
+    <div class="sel"><select name="linea_id" aria-label="Línea"><option value="">— Línea —</option>${datos.lineas
+      .filter((l) => l.activo || l.id === servicio(i.servicio_id)?.linea_id).map((l) =>
+      `<option value="${l.id}" ${l.id === servicio(i.servicio_id)?.linea_id ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select>
+      <select name="servicio_id" aria-label="Servicio">${opcionesServicioCot(servicio(i.servicio_id)?.linea_id, i.servicio_id)}</select></div>
     <div class="desc"><input name="descripcion" required placeholder="Descripción *" aria-label="Descripción">
       <input name="detalle" placeholder="Detalle (opcional)" aria-label="Detalle"></div>
     <select name="tipo" aria-label="Tipo"><option value="honorarios">Honorarios</option><option value="terceros">Tasa / derecho</option></select>
@@ -1186,7 +1202,7 @@ function formCotizacion(c = {}, itemsIni = []) {
 
       <h3 class="seccion ancho">Servicios</h3>
       <div class="ancho items-editor">
-        <div class="item-cab"><span>Servicio del catálogo</span><span>Descripción</span><span>Tipo</span><span>Cant.</span><span>Valor unitario</span><span style="text-align:right">Total</span><span></span></div>
+        <div class="item-cab"><span>Línea y servicio</span><span>Descripción</span><span>Tipo</span><span>Cant.</span><span>Valor unitario</span><span style="text-align:right">Total</span><span></span></div>
         <div id="items-lista"></div>
         <div class="items-acciones">
           <button type="button" class="btn mini" id="item-agregar">+ Agregar servicio</button>
@@ -1273,6 +1289,10 @@ function formCotizacion(c = {}, itemsIni = []) {
   });
   // Al elegir un servicio del catálogo se llenan la descripción y el precio, y se agregan sus tasas si las tiene.
   listaItems.addEventListener("change", (e) => {
+    if (e.target.name === "linea_id") {
+      e.target.closest(".item").querySelector("[name=servicio_id]").innerHTML = opcionesServicioCot(Number(e.target.value) || null);
+      return;
+    }
     if (e.target.name !== "servicio_id") return;
     const fila = e.target.closest(".item");
     const s = servicio(Number(e.target.value));
@@ -1282,6 +1302,7 @@ function formCotizacion(c = {}, itemsIni = []) {
     fila.querySelector("[name=detalle]").value = fila.querySelector("[name=tipo]").value === "terceros" ? "" : s.descripcion ?? "";
     const precio = fila.querySelector("[name=tipo]").value === "terceros" ? s.costo_terceros : s.precio;
     if (precio != null) fila.querySelector("[name=valor_unitario]").value = Math.round(precio);
+    else aviso(`«${s.nombre}» no tiene precio en el Catálogo. Escríbalo aquí o agréguelo en Catálogo.`, "info");
     if (fila.querySelector("[name=tipo]").value !== "terceros" && Number(s.costo_terceros) > 0 &&
       !leerItems().some((i) => i.tipo === "terceros" && i.servicio_id === s.id)) {
       const t = filaItem({ tipo: "terceros", servicio_id: s.id, descripcion: `Derechos y tasas · ${s.nombre}`, valor_unitario: s.costo_terceros });

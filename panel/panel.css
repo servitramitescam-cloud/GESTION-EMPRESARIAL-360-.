@@ -381,3 +381,7 @@ dialog.vista-previa iframe { flex: 1; border: 0; width: 100%; background: #e9edf
 .color { display: flex; align-items: center; gap: 10px; }
 .color input[type="color"] { width: 52px; height: 40px; padding: 3px; border-radius: 10px; cursor: pointer; flex: none; }
 .color code { color: var(--sutil); font-size: .85rem; text-transform: uppercase; }
+
+.item .sel { display: grid; gap: 6px; }
+input.precio { width: 120px; min-height: 0; padding: 6px 10px; text-align: right; }
+input.precio.guardado { border-color: var(--verde); box-shadow: var(--anillo); }
