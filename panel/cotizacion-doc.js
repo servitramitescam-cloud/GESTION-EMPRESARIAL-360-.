@@ -248,7 +248,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
 
   <div class="meta">
     <div>Fecha de emisión<b>${fechaLarga(cot.fecha)}</b></div>
-    <div>Vigencia de la oferta<b>${dias} ${dias === 1 ? "día" : "días"}</b><small>hasta el ${fechaLarga(vence)}</small></div>
+    <div>Cotización válida por<b>${dias} ${dias === 1 ? "día" : "días"}</b><small>hasta el ${fechaLarga(vence)}</small></div>
     <div>Valor total<b>${pesos(t.total)}</b></div>
   </div>
 
@@ -270,7 +270,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   <section class="resumen">
     <div>
       <div class="letras">Son: <b>${esc(numeroALetras(t.total).replace(/^./, (x) => x.toUpperCase()))} m/cte.</b></div>
-      <div class="vigencia">⏳ Esta propuesta es válida por <b>${dias} ${dias === 1 ? "día" : "días"}</b>, hasta el <b>${fechaLarga(vence)}</b>. Después de esa fecha los valores pueden cambiar.</div>
+      <div class="vigencia">⏳ Esta cotización es válida por <b>${dias} ${dias === 1 ? "día" : "días"}</b>, hasta el <b>${fechaLarga(vence)}</b>. Después de esa fecha los valores pueden cambiar.</div>
       ${t.obsequios ? `<div class="ahorro">🎁 Incluye obsequios por ${pesos(t.obsequios)}: usted no los paga.</div>` : ""}
       ${cot.notas ? `<div class="obs"><b>Observaciones:</b><br>${parrafos(cot.notas)}</div>` : ""}
     </div>

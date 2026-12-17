@@ -1586,7 +1586,7 @@ async function cotizacionWhatsApp(c) {
   const negocio = datos.ajustes.nombre_negocio || NEGOCIO.nombre;
   const msg = `Hola, ${primerNombre(datos.clientes.find((x) => x.id === c.cliente_id)?.nombre1 || c.cliente_nombre)}. Te compartimos la cotización ${c.numero} de ${negocio}:\n\n` +
     its.map((i) => `• ${i.descripcion}`).join("\n") +
-    `\n\nValor total: ${pesos(c.total)}\nVálida por ${Number(c.validez_dias) || 15} días, hasta el ${fechaLarga(venceCot(c))}.\n\n` +
+    `\n\nValor total: ${pesos(c.total)}\nEsta cotización es válida por ${Number(c.validez_dias) || 15} días, hasta el ${fechaLarga(venceCot(c))}.\n\n` +
     `Te enviamos el PDF por aquí mismo. ¿Te ayudamos a empezar?`;
   const num = telefonoWa(c.cliente_telefono);
   window.open(`https://wa.me/${num ?? ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
@@ -1711,7 +1711,7 @@ function htmlCorreoCotizacion(c, mensaje) {
       <tr><td style="padding:16px 22px 18px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${fondo};border-radius:12px"><tr>
           <td style="padding:14px 16px;font-size:14px;color:${suave}">Valor total<br><span style="font-size:24px;font-weight:bold;color:${c1}">${pesos(c.total)}</span></td>
-          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Válida por ${Number(c.validez_dias) || 15} días<br><b style="color:${texto}">hasta el ${fechaLarga(venceCot(c))}</b></td>
+          <td style="padding:14px 16px;font-size:14px;color:${suave};text-align:right">📅 Cotización válida por ${Number(c.validez_dias) || 15} días<br><b style="color:${texto}">hasta el ${fechaLarga(venceCot(c))}</b></td>
         </tr></table>
         ${ahorro ? `<div style="font-size:14px;color:${c2};font-weight:bold;margin-top:10px">🎁 Incluye regalos por ${pesos(ahorro)} que no pagas.</div>` : ""}
       </td></tr>
