@@ -710,3 +710,122 @@ grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.guardar_cotizacion(jsonb, jsonb) to authenticated;
 grant all on public.cotizaciones, public.cotizacion_items to service_role;
 revoke all on public.cotizaciones, public.cotizacion_items from anon;
+
+-- =====================================================================
+-- 2026-12-16 · CARPETAS (combos), OBSEQUIOS Y PRECIOS VARIABLES
+-- =====================================================================
+
+-- Servicios con precio variable: el precio del catálogo es una referencia ("desde")
+-- y al cotizar se pide confirmar el valor.
+alter table public.servicios add column if not exists precio_variable boolean not null default false;
+alter table public.servicios add column if not exists precio_nota     text;  -- ej.: "Depende del número de empleados"
+
+-- Carpetas: combos armados con servicios del catálogo. Algunos servicios pueden ir de obsequio.
+create table if not exists public.carpetas (
+  id              bigint generated always as identity primary key,
+  nombre          text not null unique,
+  descripcion     text,
+  precio_especial numeric(14,2) check (precio_especial is null or precio_especial >= 0),  -- vacío = suma de los servicios
+  activo          boolean not null default true,
+  creado_en       timestamptz not null default now()
+);
+create table if not exists public.carpeta_items (
+  id           bigint generated always as identity primary key,
+  carpeta_id   bigint not null references public.carpetas(id) on delete cascade,
+  servicio_id  bigint not null references public.servicios(id) on delete cascade,
+  cantidad     numeric(10,2) not null default 1 check (cantidad > 0),
+  obsequio     boolean not null default false,
+  orden        integer not null default 0
+);
+create index if not exists carpeta_items_carpeta on public.carpeta_items (carpeta_id);
+
+-- En la cotización: ítems de obsequio (se muestran con su valor, pero no suman) y de qué carpeta vienen.
+alter table public.cotizacion_items add column if not exists obsequio boolean not null default false;
+alter table public.cotizacion_items add column if not exists carpeta  text;
+alter table public.cotizaciones     add column if not exists ahorro_obsequios numeric(14,2) not null default 0;
+
+create or replace function public.cotizacion_numero_totales()
+returns trigger language plpgsql as $$
+declare
+  hon numeric; ter numeric; obs numeric; base numeric;
+begin
+  if tg_op = 'INSERT' and new.numero is null then
+    new.numero := coalesce(nullif(btrim((select cot_prefijo from public.ajustes where id = 1)), ''), 'COT')
+      || '-' || to_char(new.fecha, 'YYYY') || '-' || lpad(new.consecutivo::text, 4, '0');
+  end if;
+  select coalesce(sum(cantidad * valor_unitario) filter (where tipo = 'honorarios' and not obsequio), 0),
+         coalesce(sum(cantidad * valor_unitario) filter (where tipo = 'terceros' and not obsequio), 0),
+         coalesce(sum(cantidad * valor_unitario) filter (where obsequio), 0)
+    into hon, ter, obs
+    from public.cotizacion_items where cotizacion_id = new.id;
+  base := greatest(hon - new.descuento, 0);
+  new.subtotal_honorarios := hon;
+  new.subtotal_terceros   := ter;
+  new.ahorro_obsequios    := obs;
+  new.iva                 := round(base * new.iva_pct / 100);
+  new.total               := base + new.iva + ter;
+  new.actualizado_en      := now();
+  return new;
+end;
+$$;
+
+-- Guardar cotización: ahora también guarda obsequio y carpeta de cada ítem.
+create or replace function public.guardar_cotizacion(cab jsonb, items jsonb)
+returns bigint language plpgsql security invoker set search_path = public as $$
+declare
+  cid bigint := nullif(cab ->> 'id', '')::bigint;
+  campos jsonb := cab - 'id' - 'numero' - 'consecutivo' - 'subtotal_honorarios' - 'subtotal_terceros'
+                      - 'iva' - 'total' - 'creado_por' - 'creado_en' - 'actualizado_en';
+begin
+  if not public.es_admin() then raise exception 'permission denied'; end if;
+  if cid is null then
+    insert into public.cotizaciones (cliente_id, establecimiento_id, cliente_nombre, cliente_documento,
+      cliente_telefono, cliente_email, cliente_direccion, fecha, validez_dias, estado, asunto, introduccion,
+      condiciones, forma_pago, notas, notas_internas, iva_pct, descuento)
+    select r.cliente_id, r.establecimiento_id, r.cliente_nombre, r.cliente_documento,
+      r.cliente_telefono, r.cliente_email, r.cliente_direccion,
+      coalesce(r.fecha, (now() at time zone 'America/Bogota')::date), coalesce(r.validez_dias, 15),
+      coalesce(r.estado, 'borrador'), r.asunto, r.introduccion, r.condiciones, r.forma_pago, r.notas,
+      r.notas_internas, coalesce(r.iva_pct, 0), coalesce(r.descuento, 0)
+    from jsonb_populate_record(null::public.cotizaciones, campos) r
+    returning id into cid;
+  else
+    update public.cotizaciones c set
+      cliente_id = r.cliente_id, establecimiento_id = r.establecimiento_id,
+      cliente_nombre = r.cliente_nombre, cliente_documento = r.cliente_documento,
+      cliente_telefono = r.cliente_telefono, cliente_email = r.cliente_email,
+      cliente_direccion = r.cliente_direccion, fecha = coalesce(r.fecha, c.fecha),
+      validez_dias = coalesce(r.validez_dias, c.validez_dias), estado = coalesce(r.estado, c.estado),
+      asunto = r.asunto, introduccion = r.introduccion, condiciones = r.condiciones,
+      forma_pago = r.forma_pago, notas = r.notas, notas_internas = r.notas_internas,
+      iva_pct = coalesce(r.iva_pct, 0), descuento = coalesce(r.descuento, 0)
+    from jsonb_populate_record(null::public.cotizaciones, campos) r
+    where c.id = cid;
+    if not found then raise exception 'Cotización no encontrada'; end if;
+    delete from public.cotizacion_items where cotizacion_id = cid;
+  end if;
+  insert into public.cotizacion_items (cotizacion_id, orden, servicio_id, tipo, descripcion, detalle, cantidad,
+    valor_unitario, obsequio, carpeta)
+  select cid, coalesce(i.orden, e.n::integer), i.servicio_id, coalesce(i.tipo, 'honorarios'), i.descripcion, i.detalle,
+         coalesce(i.cantidad, 1), coalesce(i.valor_unitario, 0), coalesce(i.obsequio, false), nullif(btrim(i.carpeta), '')
+  from jsonb_array_elements(coalesce(items, '[]'::jsonb)) with ordinality as e(v, n)
+  cross join lateral jsonb_to_record(e.v)
+    as i(orden integer, servicio_id bigint, tipo text, descripcion text, detalle text, cantidad numeric,
+         valor_unitario numeric, obsequio boolean, carpeta text);
+  update public.cotizaciones set descuento = descuento where id = cid;
+  return cid;
+end;
+$$;
+
+alter table public.carpetas      enable row level security;
+alter table public.carpeta_items enable row level security;
+drop policy if exists carpetas_admin on public.carpetas;
+create policy carpetas_admin on public.carpetas
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists carpeta_items_admin on public.carpeta_items;
+create policy carpeta_items_admin on public.carpeta_items
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+grant select, insert, update, delete on public.carpetas, public.carpeta_items to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant all on public.carpetas, public.carpeta_items to service_role;
+revoke all on public.carpetas, public.carpeta_items from anon;

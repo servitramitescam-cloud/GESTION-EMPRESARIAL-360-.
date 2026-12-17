@@ -27,13 +27,14 @@ export function sumarDias(iso, dias) {
 
 // Totales: igual que en la base de datos. El IVA va solo sobre los honorarios (menos el descuento).
 export function calcularTotales(items, ivaPct = 0, descuento = 0) {
-  const suma = (tipo) => items.filter((i) => (i.tipo || "honorarios") === tipo)
-    .reduce((acc, i) => acc + (Number(i.cantidad) || 0) * (Number(i.valor_unitario) || 0), 0);
+  const valor = (i) => (Number(i.cantidad) || 0) * (Number(i.valor_unitario) || 0);
+  const suma = (tipo) => items.filter((i) => (i.tipo || "honorarios") === tipo && !i.obsequio).reduce((acc, i) => acc + valor(i), 0);
   const honorarios = suma("honorarios");
   const terceros = suma("terceros");
+  const obsequios = items.filter((i) => i.obsequio).reduce((acc, i) => acc + valor(i), 0);
   const base = Math.max(honorarios - (Number(descuento) || 0), 0);
   const iva = Math.round(base * (Number(ivaPct) || 0) / 100);
-  return { honorarios, terceros, descuento: Number(descuento) || 0, base, iva, total: base + iva + terceros };
+  return { honorarios, terceros, obsequios, descuento: Number(descuento) || 0, base, iva, total: base + iva + terceros };
 }
 
 // ---------------------------------------------------------------- valor en letras
@@ -102,14 +103,26 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   const hon = items.filter((i) => (i.tipo || "honorarios") === "honorarios");
   const ter = items.filter((i) => i.tipo === "terceros");
   let n = 0;
-  const filas = (lista) => lista.map((i) => `
-      <tr>
+  // Los servicios de una misma carpeta van juntos, bajo el nombre de la carpeta.
+  const filas = (lista) => {
+    const orden = [...lista.filter((i) => !i.carpeta)];
+    for (const c of [...new Set(lista.filter((i) => i.carpeta).map((i) => i.carpeta))])
+      orden.push(...lista.filter((i) => i.carpeta === c));
+    let carpeta = null;
+    return orden.map((i) => {
+      const sub = (Number(i.cantidad) || 0) * (Number(i.valor_unitario) || 0);
+      const cab = i.carpeta && i.carpeta !== carpeta ? `<tr class="carpeta"><td></td><td colspan="4">📁 ${esc(i.carpeta)}</td></tr>` : "";
+      carpeta = i.carpeta || null;
+      return `${cab}
+      <tr class="${i.obsequio ? "regalo" : ""}">
         <td class="num">${++n}</td>
-        <td><b>${esc(i.descripcion)}</b>${i.detalle ? `<small>${parrafos(i.detalle)}</small>` : ""}</td>
+        <td><b>${esc(i.descripcion)}</b>${i.obsequio ? ` <span class="sello">Obsequio</span>` : ""}${i.detalle ? `<small>${parrafos(i.detalle)}</small>` : ""}</td>
         <td class="der">${Number(i.cantidad) % 1 ? Number(i.cantidad).toLocaleString("es-CO") : Number(i.cantidad)}</td>
-        <td class="der">${pesos(i.valor_unitario)}</td>
-        <td class="der fuerte">${pesos((Number(i.cantidad) || 0) * (Number(i.valor_unitario) || 0))}</td>
-      </tr>`).join("");
+        <td class="der">${i.obsequio ? `<s>${pesos(i.valor_unitario)}</s>` : pesos(i.valor_unitario)}</td>
+        <td class="der fuerte">${i.obsequio ? `<s>${pesos(sub)}</s> $ 0` : pesos(sub)}</td>
+      </tr>`;
+    }).join("");
+  };
   const grupos = ter.length
     ? `${hon.length ? `<tr class="grupo"><td colspan="5">Honorarios por nuestros servicios</td></tr>${filas(hon)}` : ""}
        <tr class="grupo"><td colspan="5">Tasas y derechos de las entidades <span>(pago a terceros)</span></td></tr>${filas(ter)}`
@@ -183,6 +196,12 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   .items tr { break-inside: avoid; }
   .items tr.grupo td { background: var(--c2-suave); color: var(--c1-oscuro); font-weight: 700; font-size: 9pt; padding: 6px 10px; border: 0; }
   .items tr.grupo span { font-weight: 500; color: #52606d; }
+  .items tr.carpeta td { padding: 8px 10px 2px; font-weight: 800; color: var(--c2); border: 0; font-size: 9.5pt; }
+  .items tr.regalo td { background: ${mezclar(c3, "#ffffff", 0.85)}; }
+  .items s { color: #9aa5b1; font-weight: 500; margin-right: 4px; }
+  .sello { display: inline-block; font-size: 7.5pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    padding: 1px 8px; border-radius: 99px; background: var(--c3); color: ${textoSobre(c3)}; vertical-align: 1px; }
+  .ahorro { margin-top: 8px; font-size: 9pt; font-weight: 700; color: var(--c2); }
   .num { width: 28px; color: #9aa5b1; font-weight: 700; }
   .der { text-align: right; white-space: nowrap; } .fuerte { font-weight: 700; }
   .resumen { display: grid; grid-template-columns: 1fr 300px; gap: 18px; margin-top: 14px; align-items: start; break-inside: avoid; }
@@ -243,6 +262,7 @@ export function htmlCotizacion(cot, items, aj = {}, { logoDefecto = "" } = {}) {
   <section class="resumen">
     <div>
       <div class="letras">Son: <b>${esc(numeroALetras(t.total).replace(/^./, (x) => x.toUpperCase()))} m/cte.</b></div>
+      ${t.obsequios ? `<div class="ahorro">🎁 Incluye obsequios por ${pesos(t.obsequios)}: usted no los paga.</div>` : ""}
       ${cot.notas ? `<div class="obs"><b>Observaciones:</b><br>${parrafos(cot.notas)}</div>` : ""}
     </div>
     <table class="totales">

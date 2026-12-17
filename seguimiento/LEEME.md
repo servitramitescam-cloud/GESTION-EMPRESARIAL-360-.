@@ -134,3 +134,13 @@ y se guarda. Sale el documento listo para **Descargar PDF / Imprimir**.
   **Descargar plantilla de Excel** → llenarla → **Cargar servicios desde Excel** (crea líneas y servicios
   nuevos y actualiza los que ya existen; nunca borra).
 - La columna `cotizaciones.enlace_pago` queda reservada para un futuro botón de pago (PSE).
+
+### Carpetas, obsequios y precios variables
+
+- **Carpetas** (Catálogo → Carpetas): combos de servicios con cantidad, servicios de obsequio y un
+  precio especial opcional. Al cotizar, «📁 Agregar una carpeta…» trae todos sus servicios y sus tasas;
+  si el precio especial es menor que la suma, la diferencia se pone como descuento sobre honorarios.
+- **Obsequios**: cualquier ítem de la cotización se puede marcar 🎁. Sale con su valor tachado y $ 0,
+  no suma al total, y el PDF dice cuánto se regala.
+- **Precio variable**: un servicio puede marcarse con precio variable (y una nota de qué depende). Al
+  elegirlo en la cotización, el panel resalta el valor y pide escribirlo para ese cliente.
