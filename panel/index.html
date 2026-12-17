@@ -56,6 +56,7 @@
         <button class="pestana activa" data-vista="resumen" data-sub="Documentos de sus clientes que vencen pronto o ya vencieron."><i class="fa-solid fa-calendar-check"></i><span>Vencimientos</span></button>
         <button class="pestana" data-vista="clientes" data-sub="Sus clientes y sus establecimientos."><i class="fa-solid fa-users"></i><span>Clientes</span></button>
         <button class="pestana" data-vista="tramites" data-sub="Cada servicio que le ha hecho a un cliente."><i class="fa-solid fa-file-signature"></i><span>Trámites</span></button>
+        <button class="pestana" data-vista="cotizaciones" data-sub="Propuestas de precio para sus clientes, listas para enviar en PDF."><i class="fa-solid fa-file-invoice-dollar"></i><span>Cotizaciones</span></button>
         <button class="pestana" data-vista="catalogo" data-titulo="Catálogo de servicios" data-sub="Líneas y servicios que ofrece, con su duración y días de aviso."><i class="fa-solid fa-layer-group"></i><span>Catálogo</span></button>
         <button class="pestana" data-vista="ventas" data-sub="Qué ofrecer a cada tipo de negocio."><i class="fa-solid fa-lightbulb"></i><span>Ventas</span></button>
         <button class="pestana" data-vista="ajustes" data-sub="Correos, datos del negocio, seguridad y administradores."><i class="fa-solid fa-gear"></i><span>Ajustes</span></button>
@@ -116,6 +117,28 @@
         </div>
         <div class="tabla-envoltura"><table id="tabla-tramites"></table></div>
       </section>
+      <!-- Cotizaciones -->
+      <section id="vista-cotizaciones" class="vista" hidden>
+        <div class="kpis">
+          <div class="kpi azul"><i class="fa-solid fa-paper-plane"></i><div><span id="kpi-cot-abiertas">0</span>Abiertas</div></div>
+          <div class="kpi verde"><i class="fa-solid fa-handshake"></i><div><span id="kpi-cot-aceptadas">0</span>Aceptadas este mes</div></div>
+          <div class="kpi amarillo"><i class="fa-solid fa-sack-dollar"></i><div><span id="kpi-cot-valor">$ 0</span>Por cerrar</div></div>
+        </div>
+        <div class="filtros">
+          <label class="buscador"><i class="fa-solid fa-magnifying-glass"></i><input id="buscar-cotizacion" type="search" placeholder="Buscar por número, cliente o servicio"></label>
+          <select id="filtro-cotizacion">
+            <option value="">Todos los estados</option>
+            <option value="borrador">Borrador</option>
+            <option value="enviada">Enviada</option>
+            <option value="aceptada">Aceptada</option>
+            <option value="rechazada">Rechazada</option>
+            <option value="vencida">Vencida</option>
+          </select>
+          <button id="btn-nueva-cotizacion" class="btn primario">+ Nueva cotización</button>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-cotizaciones"></table></div>
+      </section>
+
       <!-- Catálogo de líneas y servicios -->
       <section id="vista-catalogo" class="vista" hidden>
         <p class="nota"><i class="fa-solid fa-circle-info"></i> Las <b>líneas</b> agrupan los <b>servicios</b> (ej.: RUNT → Trámite de matrícula).
@@ -166,6 +189,52 @@
             <label class="ancho">Logo para los correos (dirección de la imagen)<input name="logo_url" type="url">
               <small>Por defecto, el logo de la página web. Debe ser una imagen pública (PNG o JPG).</small></label>
           </div>
+          <h2>Identidad visual</h2>
+          <p class="sutil">El logo, los colores y la letra se usan en las cotizaciones y en este panel. Si cambia la imagen de la marca, cámbiela aquí y todo se actualiza.</p>
+          <div class="rejilla">
+            <div class="ancho logo-editor">
+              <div class="logo-muestra"><img id="logo-muestra" alt="Logo actual"></div>
+              <div>
+                <b>Logo</b>
+                <p class="sutil">PNG o JPG, idealmente con fondo transparente. Se ajusta solo de tamaño.</p>
+                <div class="acciones-fila">
+                  <label class="btn mini"><i class="fa-solid fa-upload"></i> Subir logo<input type="file" id="logo-archivo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>
+                  <button type="button" class="btn mini" id="logo-quitar">Usar el de la página web</button>
+                </div>
+                <input type="hidden" name="logo_imagen">
+              </div>
+            </div>
+            <label>Color principal<span class="color"><input type="color" name="color_principal"><code></code></span></label>
+            <label>Color secundario<span class="color"><input type="color" name="color_secundario"><code></code></span></label>
+            <label>Color de acento<span class="color"><input type="color" name="color_acento"><code></code></span></label>
+            <label>Letra<select name="fuente"></select></label>
+            <label class="ancho">Frase de la marca (debajo del nombre)<input name="lema"></label>
+          </div>
+
+          <h2>Cotizaciones</h2>
+          <p class="sutil">Estos datos y textos salen en cada cotización nueva. En cada cotización se pueden cambiar antes de enviarla.</p>
+          <div class="rejilla">
+            <label>NIT del negocio<input name="nit_negocio" placeholder="Opcional"></label>
+            <label>Correo del negocio<input name="correo_negocio" type="email"></label>
+            <label>Estilo del encabezado<select name="cot_estilo">
+              <option value="banda">Franja de color</option>
+              <option value="claro">Fondo blanco</option>
+            </select></label>
+            <label>Letras antes del número<input name="cot_prefijo" maxlength="8" placeholder="COT">
+              <small>Ej.: COT-2026-0001</small></label>
+            <label>Validez (días)<input type="number" min="1" max="365" name="cot_validez_dias"></label>
+            <label>IVA sobre honorarios (%)<input type="number" min="0" max="100" step="0.01" name="cot_iva_pct">
+              <small>0 si el negocio no cobra IVA.</small></label>
+            <label class="ancho">Texto de presentación<textarea name="cot_introduccion" rows="3"></textarea></label>
+            <label class="ancho">Forma de pago<textarea name="cot_forma_pago" rows="3"></textarea></label>
+            <label class="ancho">Condiciones<textarea name="cot_condiciones" rows="4"></textarea></label>
+            <label>Firma: nombre<input name="cot_firma_nombre" placeholder="Vacío = sin firma"></label>
+            <label>Firma: cargo<input name="cot_firma_cargo"></label>
+            <label class="ancho">Mensaje final<input name="cot_pie"></label>
+            <div class="ancho"><button type="button" class="btn" id="btn-ejemplo-cot"><i class="fa-solid fa-eye"></i> Ver cotización de ejemplo</button>
+              <small>Muestra cómo queda con lo que tiene escrito arriba, aunque todavía no lo haya guardado.</small></div>
+          </div>
+
           <h2>Valores por defecto para servicios nuevos</h2>
           <div class="rejilla">
             <label>Duración del documento (meses)<input type="number" min="1" name="vigencia_meses_defecto" required></label>
@@ -210,6 +279,18 @@
       </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- Vista previa de cotizaciones -->
+  <dialog id="vista-previa" class="vista-previa">
+    <header class="modal-cab">
+      <h2 id="previa-titulo">Vista previa</h2>
+      <div class="acciones">
+        <button type="button" class="btn primario" id="previa-imprimir"><i class="fa-solid fa-file-pdf"></i> Descargar PDF / Imprimir</button>
+        <button type="button" class="btn icono" id="previa-x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </header>
+    <iframe id="previa-marco" title="Vista previa de la cotización"></iframe>
   </dialog>
 
   <!-- Confirmaciones -->

@@ -530,3 +530,179 @@ alter table public.ajustes add column if not exists minutos_inactividad integer 
 
 -- 2026-12-14: normalizar los clientes que ya existían (el disparador hace el trabajo).
 update public.clientes set nombre = nombre;
+
+-- =====================================================================
+-- 2026-12-16 · COTIZACIONES E IDENTIDAD VISUAL
+-- Todo lo de la marca (logo, colores, letra, datos y textos) se cambia
+-- desde el panel (Ajustes → Identidad visual y cotizaciones).
+-- =====================================================================
+
+-- Precios de referencia en el catálogo (se proponen al cotizar; se pueden cambiar en cada cotización).
+alter table public.servicios add column if not exists precio          numeric(14,2) check (precio is null or precio >= 0);           -- honorarios
+alter table public.servicios add column if not exists costo_terceros  numeric(14,2) check (costo_terceros is null or costo_terceros >= 0); -- tasas/derechos de la entidad
+alter table public.servicios add column if not exists descripcion     text;
+
+-- Identidad visual (panel y cotizaciones) y textos por defecto de las cotizaciones.
+alter table public.ajustes add column if not exists color_principal  text not null default '#123c69';
+alter table public.ajustes add column if not exists color_secundario text not null default '#00a878';
+alter table public.ajustes add column if not exists color_acento     text not null default '#f4b942';
+alter table public.ajustes add column if not exists fuente           text not null default 'Plus Jakarta Sans';
+alter table public.ajustes add column if not exists logo_imagen      text;   -- imagen subida desde el panel (vacío = logo de la web)
+alter table public.ajustes add column if not exists lema             text default 'Trámites empresariales sin filas ni complicaciones';
+alter table public.ajustes add column if not exists nit_negocio      text;
+alter table public.ajustes add column if not exists correo_negocio   text;
+alter table public.ajustes add column if not exists cot_estilo       text not null default 'banda' check (cot_estilo in ('banda', 'claro'));
+alter table public.ajustes add column if not exists cot_prefijo      text not null default 'COT';
+alter table public.ajustes add column if not exists cot_validez_dias integer not null default 15 check (cot_validez_dias between 1 and 365);
+alter table public.ajustes add column if not exists cot_iva_pct      numeric(5,2) not null default 0 check (cot_iva_pct between 0 and 100);
+alter table public.ajustes add column if not exists cot_introduccion text default
+  'Gracias por confiar en nosotros. A continuación encontrará el detalle de los servicios solicitados. Nosotros nos encargamos de todo el proceso, de principio a fin.';
+alter table public.ajustes add column if not exists cot_condiciones  text default
+  '• Los valores de tasas y derechos son los que cobra cada entidad y pueden cambiar sin previo aviso.
+• El trámite inicia una vez recibidos los documentos completos y el anticipo.
+• Los tiempos de respuesta dependen de cada entidad.';
+alter table public.ajustes add column if not exists cot_forma_pago   text default
+  '50 % de anticipo para iniciar y 50 % al entregar el trámite terminado.
+Transferencia, Nequi, Daviplata o efectivo en nuestra oficina.';
+alter table public.ajustes add column if not exists cot_pie          text default '¡Gracias por elegirnos! Estamos para ayudarle.';
+alter table public.ajustes add column if not exists cot_firma_nombre text;
+alter table public.ajustes add column if not exists cot_firma_cargo  text default 'Asesor comercial';
+
+-- Cotizaciones: los datos del cliente se copian para que el documento no cambie si luego se edita el cliente.
+create sequence if not exists public.cotizaciones_consecutivo_seq;
+create table if not exists public.cotizaciones (
+  id                  bigint generated always as identity primary key,
+  consecutivo         bigint not null default nextval('public.cotizaciones_consecutivo_seq') unique,
+  numero              text unique,                -- ej.: COT-2026-0001 (se asigna solo)
+  cliente_id          bigint references public.clientes(id) on delete set null,   -- vacío = prospecto
+  establecimiento_id  bigint references public.establecimientos(id) on delete set null,
+  cliente_nombre      text not null,
+  cliente_documento   text,
+  cliente_telefono    text,
+  cliente_email       text,
+  cliente_direccion   text,
+  fecha               date not null default (now() at time zone 'America/Bogota')::date,
+  validez_dias        integer not null default 15 check (validez_dias between 1 and 365),
+  estado              text not null default 'borrador'
+                      check (estado in ('borrador', 'enviada', 'aceptada', 'rechazada')),
+  asunto              text,
+  introduccion        text,
+  condiciones         text,
+  forma_pago          text,
+  notas               text,                       -- observaciones para el cliente
+  notas_internas      text,                       -- solo se ven en el panel
+  iva_pct             numeric(5,2) not null default 0 check (iva_pct between 0 and 100),
+  descuento           numeric(14,2) not null default 0 check (descuento >= 0),
+  subtotal_honorarios numeric(14,2) not null default 0,
+  subtotal_terceros   numeric(14,2) not null default 0,
+  iva                 numeric(14,2) not null default 0,
+  total               numeric(14,2) not null default 0,
+  enlace_pago         text,                       -- reservado para el botón de pago (PSE), aún sin usar
+  tramites_creados    boolean not null default false,
+  creado_por          text default (auth.jwt() ->> 'email'),
+  creado_en           timestamptz not null default now(),
+  actualizado_en      timestamptz not null default now()
+);
+create index if not exists cotizaciones_cliente on public.cotizaciones (cliente_id);
+
+create table if not exists public.cotizacion_items (
+  id              bigint generated always as identity primary key,
+  cotizacion_id   bigint not null references public.cotizaciones(id) on delete cascade,
+  orden           integer not null default 0,
+  servicio_id     bigint references public.servicios(id) on delete set null,
+  tipo            text not null default 'honorarios' check (tipo in ('honorarios', 'terceros')),
+  descripcion     text not null,
+  detalle         text,
+  cantidad        numeric(10,2) not null default 1 check (cantidad > 0),
+  valor_unitario  numeric(14,2) not null default 0 check (valor_unitario >= 0)
+);
+create index if not exists cotizacion_items_cot on public.cotizacion_items (cotizacion_id);
+
+-- Número y totales automáticos. El IVA se calcula solo sobre los honorarios (menos el descuento):
+-- las tasas y derechos de las entidades son pagos a terceros.
+create or replace function public.cotizacion_numero_totales()
+returns trigger language plpgsql as $$
+declare
+  hon numeric; ter numeric; base numeric;
+begin
+  if tg_op = 'INSERT' and new.numero is null then
+    new.numero := coalesce(nullif(btrim((select cot_prefijo from public.ajustes where id = 1)), ''), 'COT')
+      || '-' || to_char(new.fecha, 'YYYY') || '-' || lpad(new.consecutivo::text, 4, '0');
+  end if;
+  select coalesce(sum(cantidad * valor_unitario) filter (where tipo = 'honorarios'), 0),
+         coalesce(sum(cantidad * valor_unitario) filter (where tipo = 'terceros'), 0)
+    into hon, ter
+    from public.cotizacion_items where cotizacion_id = new.id;
+  base := greatest(hon - new.descuento, 0);
+  new.subtotal_honorarios := hon;
+  new.subtotal_terceros   := ter;
+  new.iva                 := round(base * new.iva_pct / 100);
+  new.total               := base + new.iva + ter;
+  new.actualizado_en      := now();
+  return new;
+end;
+$$;
+drop trigger if exists cotizaciones_numero_totales on public.cotizaciones;
+create trigger cotizaciones_numero_totales before insert or update on public.cotizaciones
+  for each row execute function public.cotizacion_numero_totales();
+
+-- Guarda la cotización y sus ítems en un solo paso (todo o nada). Respeta la seguridad por filas.
+create or replace function public.guardar_cotizacion(cab jsonb, items jsonb)
+returns bigint language plpgsql security invoker set search_path = public as $$
+declare
+  cid bigint := nullif(cab ->> 'id', '')::bigint;
+  campos jsonb := cab - 'id' - 'numero' - 'consecutivo' - 'subtotal_honorarios' - 'subtotal_terceros'
+                      - 'iva' - 'total' - 'creado_por' - 'creado_en' - 'actualizado_en';
+begin
+  if not public.es_admin() then raise exception 'permission denied'; end if;
+  if cid is null then
+    insert into public.cotizaciones (cliente_id, establecimiento_id, cliente_nombre, cliente_documento,
+      cliente_telefono, cliente_email, cliente_direccion, fecha, validez_dias, estado, asunto, introduccion,
+      condiciones, forma_pago, notas, notas_internas, iva_pct, descuento)
+    select r.cliente_id, r.establecimiento_id, r.cliente_nombre, r.cliente_documento,
+      r.cliente_telefono, r.cliente_email, r.cliente_direccion,
+      coalesce(r.fecha, (now() at time zone 'America/Bogota')::date), coalesce(r.validez_dias, 15),
+      coalesce(r.estado, 'borrador'), r.asunto, r.introduccion, r.condiciones, r.forma_pago, r.notas,
+      r.notas_internas, coalesce(r.iva_pct, 0), coalesce(r.descuento, 0)
+    from jsonb_populate_record(null::public.cotizaciones, campos) r
+    returning id into cid;
+  else
+    update public.cotizaciones c set
+      cliente_id = r.cliente_id, establecimiento_id = r.establecimiento_id,
+      cliente_nombre = r.cliente_nombre, cliente_documento = r.cliente_documento,
+      cliente_telefono = r.cliente_telefono, cliente_email = r.cliente_email,
+      cliente_direccion = r.cliente_direccion, fecha = coalesce(r.fecha, c.fecha),
+      validez_dias = coalesce(r.validez_dias, c.validez_dias), estado = coalesce(r.estado, c.estado), asunto = r.asunto, introduccion = r.introduccion, condiciones = r.condiciones,
+      forma_pago = r.forma_pago, notas = r.notas, notas_internas = r.notas_internas,
+      iva_pct = coalesce(r.iva_pct, 0), descuento = coalesce(r.descuento, 0)
+    from jsonb_populate_record(null::public.cotizaciones, campos) r
+    where c.id = cid;
+    if not found then raise exception 'Cotización no encontrada'; end if;
+    delete from public.cotizacion_items where cotizacion_id = cid;
+  end if;
+  insert into public.cotizacion_items (cotizacion_id, orden, servicio_id, tipo, descripcion, detalle, cantidad, valor_unitario)
+  select cid, coalesce(i.orden, e.n::integer), i.servicio_id, coalesce(i.tipo, 'honorarios'), i.descripcion, i.detalle,
+         coalesce(i.cantidad, 1), coalesce(i.valor_unitario, 0)
+  from jsonb_array_elements(coalesce(items, '[]'::jsonb)) with ordinality as e(v, n)
+  cross join lateral jsonb_to_record(e.v)
+    as i(orden integer, servicio_id bigint, tipo text, descripcion text, detalle text, cantidad numeric, valor_unitario numeric);
+  -- Recalcula los totales con los ítems ya guardados.
+  update public.cotizaciones set descuento = descuento where id = cid;
+  return cid;
+end;
+$$;
+
+alter table public.cotizaciones     enable row level security;
+alter table public.cotizacion_items enable row level security;
+drop policy if exists cotizaciones_admin on public.cotizaciones;
+create policy cotizaciones_admin on public.cotizaciones
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists cotizacion_items_admin on public.cotizacion_items;
+create policy cotizacion_items_admin on public.cotizacion_items
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+grant select, insert, update, delete on public.cotizaciones, public.cotizacion_items to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.guardar_cotizacion(jsonb, jsonb) to authenticated;
+grant all on public.cotizaciones, public.cotizacion_items to service_role;
+revoke all on public.cotizaciones, public.cotizacion_items from anon;
