@@ -1775,3 +1775,66 @@ section[id] {
 
     scroll-margin-top: 82px;
 }
+
+
+/* =========================================================
+   GUÍAS
+========================================================= */
+
+.article {
+
+    max-width: 760px;
+
+    font-size: 17px;
+}
+
+.article h2 {
+
+    color: var(--dark);
+
+    font-size: 26px;
+
+    line-height: 1.25;
+
+    margin: 45px 0 15px;
+}
+
+.article h2:first-child {
+
+    margin-top: 0;
+}
+
+.article p {
+
+    margin-bottom: 15px;
+}
+
+.article strong {
+
+    color: var(--dark);
+}
+
+.article-list,
+.article-steps {
+
+    display: grid;
+
+    gap: 12px;
+
+    padding-left: 24px;
+}
+
+.article-list li::marker,
+.article-steps li::marker {
+
+    color: var(--primary);
+
+    font-weight: 800;
+}
+
+.article-date {
+
+    font-size: 13px;
+
+    color: rgba(255,255,255,0.75);
+}
