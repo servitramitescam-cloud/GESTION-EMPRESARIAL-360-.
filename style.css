@@ -1345,6 +1345,13 @@ button {
         font-size: 10px;
     }
 
+    .badge {
+
+        font-size: 11px;
+
+        letter-spacing: 0.4px;
+    }
+
     .hero {
 
         min-height: 620px;
