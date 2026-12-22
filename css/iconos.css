@@ -1,0 +1,30 @@
+/* Generado por scripts/iconos_web.py. Font Awesome Free 6.5.2 (fontawesome.com), licencia SIL OFL 1.1 */
+.fas,.fab{display:inline-block;font-style:normal;font-variant:normal;line-height:1;text-rendering:auto;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@font-face{font-family:"Font Awesome 6 Free";font-style:normal;font-weight:900;font-display:block;src:url("../fonts/fa-solid-900.woff2") format("woff2")}
+.fas{font-family:"Font Awesome 6 Free";font-weight:900}
+.fa-arrow-right::before{content:"\f061"}
+.fa-bars::before{content:"\f0c9"}
+.fa-building::before{content:"\f1ad"}
+.fa-calendar-check::before{content:"\f274"}
+.fa-car::before{content:"\f1b9"}
+.fa-circle-check::before{content:"\f058"}
+.fa-clock::before{content:"\f017"}
+.fa-envelope::before{content:"\f0e0"}
+.fa-file-circle-check::before{content:"\e5a0"}
+.fa-file-invoice::before{content:"\f570"}
+.fa-fire-extinguisher::before{content:"\f134"}
+.fa-heart-pulse::before{content:"\f21e"}
+.fa-laptop::before{content:"\f109"}
+.fa-list-check::before{content:"\f0ae"}
+.fa-location-dot::before{content:"\f3c5"}
+.fa-map-location-dot::before{content:"\f5a0"}
+.fa-music::before{content:"\f001"}
+.fa-phone::before{content:"\f095"}
+.fa-triangle-exclamation::before{content:"\f071"}
+.fa-user-tie::before{content:"\f508"}
+@font-face{font-family:"Font Awesome 6 Brands";font-style:normal;font-weight:400;font-display:block;src:url("../fonts/fa-brands-400.woff2") format("woff2")}
+.fab{font-family:"Font Awesome 6 Brands";font-weight:400}
+.fa-facebook-f::before{content:"\f39e"}
+.fa-instagram::before{content:"\f16d"}
+.fa-tiktok::before{content:"\e07b"}
+.fa-whatsapp::before{content:"\f232"}
