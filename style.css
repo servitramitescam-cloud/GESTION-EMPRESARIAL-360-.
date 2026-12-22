@@ -261,7 +261,7 @@ button {
             rgba(18,60,105,0.82)
         ),
 
-        url("images/portada.jpg")
+        url("images/portada.webp")
         center / cover no-repeat;
 }
 
@@ -1010,6 +1010,8 @@ button {
 
     width: 65px;
 
+    height: auto;
+
     margin-bottom: 18px;
 }
 
@@ -1232,6 +1234,16 @@ button {
     .hero {
 
         min-height: 650px;
+
+        background-image:
+
+            linear-gradient(
+                110deg,
+                rgba(11,41,73,0.97),
+                rgba(18,60,105,0.82)
+            ),
+
+            url("images/portada-celular.webp");
     }
 
     .hero h1 {
