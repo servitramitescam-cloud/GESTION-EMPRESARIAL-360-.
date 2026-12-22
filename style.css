@@ -916,7 +916,7 @@ button {
     display: grid;
 
     grid-template-columns:
-        repeat(4, 1fr);
+        repeat(5, 1fr);
 
     gap: 20px;
 }
@@ -964,6 +964,8 @@ button {
     font-size: 13px;
 
     margin-bottom: 10px;
+
+    overflow-wrap: anywhere;
 }
 
 .contact-card a {
