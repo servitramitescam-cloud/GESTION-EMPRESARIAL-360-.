@@ -897,11 +897,8 @@ create table if not exists public.interesados (
   nombre          text not null check (char_length(nombre) between 2 and 80),
   telefono        text not null check (telefono ~ '^3[0-9]{9}$'),
   negocio         text not null check (char_length(negocio) between 2 and 80),
-  barrio          text not null check (char_length(barrio) between 2 and 80),
-  matricula       text not null check (matricula ~ '^(20[0-9]{2}|antes|no|no_se)$'),  -- año de la última renovación
-  musica          boolean not null,
-  comida          boolean not null,
-  bomberos        text not null check (bomberos in ('vigente', 'vencido', 'no', 'no_se')),
+  al_dia          text[] not null default '{}'                      -- lo que dice tener al día; vacío = nada o no sabe
+                  check (al_dia <@ array['camara', 'bomberos', 'sanidad', 'musica']),
   origen          text check (origen ~ '^[a-z0-9_-]{1,30}$'),       -- de dónde llegó: ?de=facebook, tiktok, volante…
   estado          text not null default 'nuevo' check (estado in ('nuevo', 'contactado', 'cliente', 'descartado')),
   notas           text,
@@ -913,8 +910,7 @@ create table if not exists public.interesados (
 create index if not exists interesados_creado on public.interesados (creado_en desc);
 
 create or replace function public.registrar_interesado(
-  p_nombre text, p_telefono text, p_negocio text, p_barrio text, p_matricula text,
-  p_musica boolean, p_comida boolean, p_bomberos text, p_autoriza boolean, p_origen text default null)
+  p_nombre text, p_telefono text, p_negocio text, p_al_dia text[], p_autoriza boolean, p_origen text default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   tel text := right(regexp_replace(coalesce(p_telefono, ''), '\D', '', 'g'), 10);
@@ -929,9 +925,9 @@ begin
       where telefono = tel and creado_en > now() - interval '1 day') >= 3 then
     return;
   end if;
-  insert into public.interesados (nombre, telefono, negocio, barrio, matricula, musica, comida, bomberos, origen)
+  insert into public.interesados (nombre, telefono, negocio, al_dia, origen)
   values (btrim(regexp_replace(p_nombre, '\s+', ' ', 'g')), tel, btrim(regexp_replace(p_negocio, '\s+', ' ', 'g')),
-    btrim(regexp_replace(p_barrio, '\s+', ' ', 'g')), p_matricula, p_musica, p_comida, p_bomberos, nullif(ori, ''));
+    array(select distinct unnest(p_al_dia)), nullif(ori, ''));
 end;
 $$;
 
@@ -944,6 +940,6 @@ grant select, insert, update, delete on public.interesados to authenticated;
 grant all on public.interesados to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 grant usage on schema public to anon;
-revoke all on function public.registrar_interesado(text, text, text, text, text, boolean, boolean, text, boolean, text) from public;
-grant execute on function public.registrar_interesado(text, text, text, text, text, boolean, boolean, text, boolean, text) to anon, authenticated;
+revoke all on function public.registrar_interesado(text, text, text, text[], boolean, text) from public;
+grant execute on function public.registrar_interesado(text, text, text, text[], boolean, text) to anon, authenticated;
 notify pgrst, 'reload schema';

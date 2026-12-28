@@ -36,62 +36,37 @@
 
     <div id="paso-formulario">
         <h1>¿Qué le falta <span>a tu local?</span></h1>
-        <p class="local-intro">Cuéntanos de tu negocio y te decimos por WhatsApp qué papeles le faltan, antes de que llegue una visita.</p>
+        <p class="local-intro">Contesta dos preguntas y te lo decimos por WhatsApp.</p>
 
         <form id="formulario" novalidate>
+            <p class="avance" id="avance" aria-live="polite">Paso 1 de 3</p>
 
-            <fieldset data-grupo="negocio">
+            <fieldset data-paso="1" tabindex="-1">
                 <legend>¿Qué negocio tienes?</legend>
                 <div class="opciones">
                     <label><input type="radio" name="negocio" value="Restaurante o cafetería"><span>Restaurante o cafetería</span></label>
-                    <label><input type="radio" name="negocio" value="Tienda o minimercado"><span>Tienda o minimercado</span></label>
-                    <label><input type="radio" name="negocio" value="Ropa, calzado o cuero"><span>Ropa, calzado o cuero</span></label>
-                    <label><input type="radio" name="negocio" value="Peluquería, barbería o estética"><span>Peluquería o barbería</span></label>
-                    <label><input type="radio" name="negocio" value="Bar o discoteca"><span>Bar o discoteca</span></label>
+                    <label><input type="radio" name="negocio" value="Tienda o minimercado"><span>Tienda</span></label>
+                    <label><input type="radio" name="negocio" value="Ropa, calzado o cuero"><span>Ropa o calzado</span></label>
+                    <label><input type="radio" name="negocio" value="Peluquería, barbería o estética"><span>Peluquería</span></label>
+                    <label><input type="radio" name="negocio" value="Bar o discoteca"><span>Bar</span></label>
                     <label><input type="radio" name="negocio" value="Taller o mecánica"><span>Taller</span></label>
                     <label><input type="radio" name="negocio" value="Otro"><span>Otro</span></label>
                 </div>
-                <label class="campo" id="caja-otro" hidden>¿Cuál?
-                    <input name="negocio_otro" maxlength="80" autocomplete="off" placeholder="Ej.: papelería">
-                </label>
-                <label class="campo">¿En qué barrio queda?
-                    <input name="barrio" maxlength="80" autocomplete="off" placeholder="Ej.: Restrepo">
-                </label>
             </fieldset>
 
-            <fieldset data-grupo="matricula">
-                <legend>¿Cuándo renovaste la Cámara de Comercio?</legend>
-                <p class="ayuda">Si la sacaste hace poco, elige el año en que la sacaste.</p>
-                <div class="opciones" id="opciones-matricula"></div>
-            </fieldset>
-
-            <fieldset data-grupo="musica">
-                <legend>¿Suena música o hay televisor en el local?</legend>
-                <div class="opciones dos">
-                    <label><input type="radio" name="musica" value="si"><span>Sí</span></label>
-                    <label><input type="radio" name="musica" value="no"><span>No</span></label>
-                </div>
-            </fieldset>
-
-            <fieldset data-grupo="comida">
-                <legend>¿Vendes comida o bebidas?</legend>
-                <div class="opciones dos">
-                    <label><input type="radio" name="comida" value="si"><span>Sí</span></label>
-                    <label><input type="radio" name="comida" value="no"><span>No</span></label>
-                </div>
-            </fieldset>
-
-            <fieldset data-grupo="bomberos">
-                <legend>¿Tienes el concepto de Bomberos?</legend>
+            <fieldset data-paso="2" tabindex="-1" hidden>
+                <legend>¿Qué tienes al día?</legend>
+                <p class="ayuda">Toca todo lo que tengas.</p>
                 <div class="opciones">
-                    <label><input type="radio" name="bomberos" value="vigente"><span>Sí, de hace menos de un año</span></label>
-                    <label><input type="radio" name="bomberos" value="vencido"><span>Sí, pero tiene más de un año</span></label>
-                    <label><input type="radio" name="bomberos" value="no"><span>No lo tengo</span></label>
-                    <label><input type="radio" name="bomberos" value="no_se"><span>No sé</span></label>
+                    <label><input type="checkbox" name="al_dia" value="camara"><span>Cámara de Comercio</span></label>
+                    <label><input type="checkbox" name="al_dia" value="bomberos"><span>Bomberos</span></label>
+                    <label><input type="checkbox" name="al_dia" value="sanidad"><span>Sanidad</span></label>
+                    <label><input type="checkbox" name="al_dia" value="musica"><span>Permiso de música</span></label>
+                    <label><input type="checkbox" name="nada" value="si"><span>Nada o no sé</span></label>
                 </div>
             </fieldset>
 
-            <fieldset data-grupo="contacto">
+            <fieldset data-paso="3" tabindex="-1" hidden>
                 <legend>¿A quién le respondemos?</legend>
                 <label class="campo">Tu nombre
                     <input name="nombre" maxlength="80" autocomplete="given-name">
@@ -101,12 +76,13 @@
                 </label>
                 <label class="acepto">
                     <input type="checkbox" name="autoriza">
-                    <span>Autorizo a Servitramites Gestión Empresarial 360 a usar estos datos para revisar mi caso y contactarme por WhatsApp o teléfono sobre sus servicios, según su <a href="../privacidad/" target="_blank" rel="noopener">política de datos</a>.</span>
+                    <span>Autorizo a Servitramites Gestión Empresarial 360 a usar estos datos para revisar mi caso y contactarme sobre sus servicios. <a href="../privacidad/" target="_blank" rel="noopener">Política de datos</a></span>
                 </label>
             </fieldset>
 
-            <button type="submit" class="btn btn-whatsapp local-enviar">Enviar mis respuestas</button>
-            <p class="local-error" id="error-general" role="alert"></p>
+            <button type="submit" class="btn btn-whatsapp local-enviar" id="seguir">Seguir</button>
+            <button type="button" class="local-atras" id="atras" hidden>Volver</button>
+            <a class="local-atras" id="directo" target="_blank" rel="noopener" href="https://wa.me/573238593254?text=Hola%2C%20quiero%20saber%20qu%C3%A9%20le%20falta%20a%20mi%20local.">Prefiero escribir por WhatsApp</a>
         </form>
     </div>
 

@@ -180,7 +180,7 @@ cotización se aceptó sin cliente registrado.
 
 ## Interesados: formulario «¿Qué le falta a tu local?» (28/12/2026)
 
-La página pública `/local/` hace cinco preguntas cortas y guarda las respuestas en la tabla `interesados`, aparte de
+La página pública `/local/` hace dos preguntas, pide nombre y WhatsApp (tres pasos cortos) y guarda las respuestas en la tabla `interesados`, aparte de
 los clientes. Al final la persona puede enviar esas mismas respuestas por WhatsApp. Se ven en el panel, pestaña
 **Interesados**, con lo que puede faltarle a cada local y un botón para pasarlo a clientes.
 

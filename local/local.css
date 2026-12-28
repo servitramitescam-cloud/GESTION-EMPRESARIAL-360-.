@@ -6,17 +6,17 @@
 .local-cab .logo-area { width: min(560px, 100%); margin: 0 auto; }
 .local-cab .logo { width: 44px; height: 44px; }
 
-.local-marco { width: min(600px, 100%); margin: 0 auto; padding: 28px 20px 40px; }
+.local-marco { width: min(600px, 100%); margin: 0 auto; padding: 22px 20px 20px; }
 .local-marco h1 { font-size: clamp(32px, 9vw, 44px); line-height: 1.08; color: var(--primary); letter-spacing: -.02em; }
 .local-marco h1 span { white-space: nowrap; color: #00795a; }
-.local-intro { margin: 14px 0 26px; font-size: 18px; line-height: 1.5; color: var(--text); }
+.local-intro { margin: 8px 0 18px; font-size: 18px; line-height: 1.5; color: var(--text); }
 
-.local fieldset { border: 0; min-width: 0; padding: 22px 0; border-top: 1px solid #d8dee7; }
-.local legend { float: left; width: 100%; font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--primary-dark); margin-bottom: 12px; }
+.local fieldset { border: 0; min-width: 0; padding: 0 0 20px; outline: none; }
+.local legend { float: left; width: 100%; font-size: 24px; font-weight: 700; line-height: 1.25; color: var(--primary-dark); margin-bottom: 14px; }
 .local legend + * { clear: both; }
 .ayuda { font-size: 15px; color: var(--text); margin-bottom: 12px; }
 
-.opciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.opciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .opciones label { position: relative; cursor: pointer; }
 .opciones input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .opciones span {
@@ -24,7 +24,6 @@
     background: var(--white); border: 2px solid #c9d3df; border-radius: 12px;
     font-size: 16px; font-weight: 600; line-height: 1.25; color: var(--primary-dark);
 }
-.opciones.dos label { flex: 1; }
 .opciones input:checked + span { background: var(--primary); border-color: var(--primary); color: var(--white); }
 .opciones input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -49,7 +48,8 @@ legend + .campo { margin-top: 0; }
 .local-enviar:hover { transform: none; }
 .local-enviar:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .local-enviar:disabled { opacity: .7; cursor: progress; }
-.local-error { margin-top: 12px; font-weight: 700; color: #b3261e; }
+.local-atras { display: flex; align-items: center; justify-content: center; margin: 8px auto 0; min-height: 44px; padding: 0 20px; border: 0; background: none; font-size: 16px; color: var(--primary); text-decoration: underline; cursor: pointer; }
+.avance { font-size: 15px; font-weight: 700; color: #00795a; margin-bottom: 6px; }
 
 #paso-listo { padding-top: 20px; outline: none; }
 #paso-listo .ayuda { margin-top: 16px; }

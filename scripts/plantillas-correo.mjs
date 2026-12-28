@@ -234,7 +234,7 @@ export function correoInteresados(lista, aj, panelUrl) {
 <tr><td style="background:${AZUL};padding:28px;font-size:22px;line-height:1.3;color:#ffffff;font-weight:800">${titulo}</td></tr>
 ${lista.map((i) => `<tr><td style="padding:18px 28px;border-bottom:1px solid #eef0f3;font-size:15px;line-height:1.5;color:${TEXTO}">
   <b>${esc(i.nombre)}</b> · ${esc(i.telefono)}<br>
-  <span style="color:${SUAVE}">${esc(i.negocio)}, ${esc(i.barrio)}${i.origen ? " · llegó por " + esc(i.origen) : ""}</span><br>
+  <span style="color:${SUAVE}">${esc(i.negocio)}${i.origen ? " · llegó por " + esc(i.origen) : ""}</span><br>
   <a href="https://wa.me/57${esc(i.telefono)}" style="color:${VERDE};font-weight:700">Escribirle por WhatsApp</a>
 </td></tr>`).join("")}
 ${panelUrl ? `<tr><td style="padding:24px 28px;text-align:center">${boton(panelUrl, "Ver sus respuestas en el panel", AZUL)}</td></tr>` : ""}`;

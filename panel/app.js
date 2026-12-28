@@ -392,20 +392,10 @@ $("#btn-csv").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- interesados (formulario /local/ de la web)
 const EST_INTERESADO = { nuevo: "Nuevo", contactado: "Contactado", cliente: "Ya es cliente", descartado: "Descartado" };
-const MATRICULA_TXT = { antes: "Renovó hace más tiempo", no: "Sin Cámara de Comercio", no_se: "Cámara: no sabe" };
-const BOMBEROS_TXT = { vigente: "Bomberos al día", vencido: "Bomberos de hace más de un año", no: "Sin Bomberos", no_se: "Bomberos: no sabe" };
-// Qué le puede faltar según sus respuestas. Es una guía para la conversación, no un concepto definitivo.
-function leFalta(i) {
-  const ano = Number(hoyBogota().slice(0, 4));
-  const f = [];
-  if (i.matricula === "no") f.push("Matrícula mercantil");
-  else if (i.matricula === "no_se") f.push("Revisar la matrícula mercantil");
-  else if (i.matricula === "antes" || Number(i.matricula) < ano) f.push("Renovación de matrícula");
-  if (i.musica) f.push("SAYCO y ACINPRO (confirmar si ya paga)");
-  if (i.comida) f.push("Concepto sanitario (confirmar si lo tiene)");
-  if (i.bomberos !== "vigente") f.push(i.bomberos === "no_se" ? "Revisar Bomberos" : "Bomberos");
-  return f;
-}
+const AL_DIA_TXT = { camara: "Cámara de Comercio", bomberos: "Bomberos", sanidad: "Sanidad", musica: "Permiso de música" };
+// Lo que no marcó como al día. Sanidad y música dependen del negocio: se confirman en la conversación.
+const leFalta = (i) => Object.keys(AL_DIA_TXT).filter((k) => !i.al_dia.includes(k))
+  .map((k) => AL_DIA_TXT[k] + (k === "sanidad" || k === "musica" ? " (si le aplica)" : ""));
 function pintarInteresados() {
   const nuevos = datos.interesados.filter((i) => i.estado === "nuevo").length;
   $("#nuevos-interesados").hidden = !nuevos;
@@ -414,17 +404,17 @@ function pintarInteresados() {
   const est = $("#filtro-interesado").value;
   const filas = datos.interesados.filter((i) =>
     (!est || (est === "abiertos" ? i.estado === "nuevo" || i.estado === "contactado" : i.estado === est)) &&
-    (!q || normaliza([i.nombre, i.telefono, i.negocio, i.barrio, i.origen].join(" ")).includes(q)));
+    (!q || normaliza([i.nombre, i.telefono, i.negocio, i.origen].join(" ")).includes(q)));
   $("#tabla-interesados").innerHTML = `
-    <thead><tr><th>Llegó</th><th>Persona</th><th>Negocio</th><th>Respondió</th><th>Puede faltarle</th><th>Estado</th><th></th></tr></thead>
+    <thead><tr><th>Llegó</th><th>Persona</th><th>Negocio</th><th>Tiene al día</th><th>Puede faltarle</th><th>Estado</th><th></th></tr></thead>
     <tbody>${filas.length ? filas.map((i) => `
       <tr>
         <td>${new Date(i.creado_en).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", hour: "numeric", minute: "2-digit" })}
           <small class="sutil">${i.origen ? "Por " + esc(i.origen) : "Sin origen"}</small></td>
         <td>${esc(i.nombre)}<small class="sutil">${esc(i.telefono)}</small></td>
-        <td>${esc(i.negocio)}<small class="sutil">${esc(i.barrio)}</small></td>
-        <td><small>${esc(MATRICULA_TXT[i.matricula] ?? "Renovó en " + i.matricula)}<br>${i.musica ? "Pone música o TV" : "Sin música ni TV"}<br>${i.comida ? "Vende comida o bebidas" : "No vende comida"}<br>${BOMBEROS_TXT[i.bomberos]}</small></td>
-        <td>${leFalta(i).map((x) => `<small>• ${esc(x)}</small>`).join("") || "<small>Nada a primera vista</small>"}</td>
+        <td>${esc(i.negocio)}</td>
+        <td>${i.al_dia.map((k) => `<small>• ${esc(AL_DIA_TXT[k])}</small>`).join("") || "<small>Nada o no sabe</small>"}</td>
+        <td>${leFalta(i).map((x) => `<small>• ${esc(x)}</small>`).join("") || "<small>Nada</small>"}</td>
         <td><select class="mini" data-estado-interesado="${i.id}" aria-label="Estado de ${esc(i.nombre)}">${Object.entries(EST_INTERESADO).map(([k, t]) =>
           `<option value="${k}" ${i.estado === k ? "selected" : ""}>${t}</option>`).join("")}</select></td>
         <td><div class="acciones-fila">
@@ -460,7 +450,7 @@ function interesadoACliente(i) {
     interesado_id: i.id, telefono: i.telefono,
     nombre1: p[0], nombre2: p.length > 3 ? p[1] : "", apellido1: p.length > 3 ? p[2] : p[1], apellido2: p.length > 3 ? p[3] : p[2],
     tipo_negocio_id: datos.tiposNegocio.find((t) => t.nombre === i.negocio)?.id,
-    notas: `Llegó por el formulario de la web. Negocio: ${i.negocio}, barrio ${i.barrio}.`,
+    notas: `Llegó por el formulario de la web. Negocio: ${i.negocio}.`,
   });
 }
 
