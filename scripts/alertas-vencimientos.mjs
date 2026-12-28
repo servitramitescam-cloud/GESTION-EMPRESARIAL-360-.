@@ -18,7 +18,7 @@
 //   DRY_RUN=1                    (opcional) no envía ni registra; muestra a quién iría cada correo
 //   DRY_RUN_DIR=carpeta          (opcional, con DRY_RUN) guarda cada correo como .html para verlo
 
-import { correoAdmin, correoCliente, correoFinalizado } from "./plantillas-correo.mjs";
+import { correoAdmin, correoCliente, correoFinalizado, correoInteresados } from "./plantillas-correo.mjs";
 
 const env = process.env;
 const DRY = env.DRY_RUN === "1";
@@ -49,6 +49,34 @@ const ajustes = (await rest("ajustes?id=eq.1&select=*"))[0] ?? { avisar_admins: 
 const pendientes = await rest("v_vencimientos?semaforo=neq.al_dia&order=fecha_vencimiento.asc");
 const enviadas = await rest("alertas_enviadas?select=tramite_id,tipo_alerta");
 const yaAvisado = new Set(enviadas.map((a) => `${a.tramite_id}:${a.tipo_alerta}`));
+
+let fallos = 0;
+const lista = (t) => String(t ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+async function correosAdmins() {
+  let para = lista(ajustes.correos_admins);
+  if (!para.length) para = (await rest("administradores?select=email")).map((a) => a.email);
+  if (!para.length) para = lista(env.ALERTA_EMAIL_PARA);
+  return para;
+}
+
+// Interesados que llenaron el formulario de la web y nadie ha contactado (se avisa una sola vez).
+// Un problema aquí no debe frenar los avisos de vencimientos.
+if (ajustes.avisar_admins) {
+  try {
+    const interesados = await rest("interesados?estado=eq.nuevo&avisado_en=is.null&order=creado_en.asc&limit=100");
+    const para = interesados.length ? await correosAdmins() : [];
+    if (para.length) {
+      if (!(await enviar({ to: para, ...correoInteresados(interesados, ajustes, env.PANEL_URL) }))) fallos++;
+      else if (!DRY)
+        await rest(`interesados?id=in.(${interesados.map((i) => i.id).join(",")})`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ avisado_en: new Date().toISOString() }),
+        });
+    }
+    console.log(`Interesados nuevos: ${interesados.length}.`);
+  } catch (err) {
+    console.error("No se pudo revisar los interesados:", err.message);
+  }
+}
 
 // 0. "Terminamos tu trámite": un correo de agradecimiento por cada trámite finalizado en los
 //    últimos 3 días (si agradecer_clientes está activo en Ajustes). Se envía una sola vez.
@@ -84,7 +112,7 @@ console.log(`Pendientes: ${pendientes.length} · Avisos nuevos: ${nuevos.length}
 
 if (!nuevos.length) {
   console.log("Nada nuevo que avisar hoy.");
-  process.exit(0);
+  process.exit(fallos ? 1 : 0);
 }
 
 async function enviar(correo) {
@@ -111,14 +139,10 @@ async function enviar(correo) {
   return true;
 }
 
-let fallos = 0;
-const lista = (t) => String(t ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
 // 1. Agenda para los administradores: a quién llamar y qué más ofrecerle
 if (ajustes.avisar_admins) {
-  let para = lista(ajustes.correos_admins);
-  if (!para.length) para = (await rest("administradores?select=email")).map((a) => a.email);
-  if (!para.length) para = lista(env.ALERTA_EMAIL_PARA);
+  const para = await correosAdmins();
 
   const ids = [...new Set(nuevos.map((v) => v.cliente_id))];
   const filas = await rest(`v_sugerencias?cliente_id=in.(${ids.join(",")})&order=por_su_negocio.desc,servicio.asc`);

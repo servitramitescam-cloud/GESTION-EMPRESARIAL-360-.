@@ -57,6 +57,7 @@
       </div>
       <nav>
         <button class="pestana activa" data-vista="resumen" data-sub="Documentos de sus clientes que vencen pronto o ya vencieron."><i class="fa-solid fa-calendar-check"></i><span>Vencimientos</span></button>
+        <button class="pestana" data-vista="interesados" data-titulo="Interesados" data-sub="Personas que llenaron el formulario «¿Qué le falta a tu local?» de la web. Todavía no son clientes."><i class="fa-solid fa-user-plus"></i><span>Interesados</span><b id="nuevos-interesados" class="nuevos" title="Sin contactar" hidden></b></button>
         <button class="pestana" data-vista="clientes" data-sub="Sus clientes y sus establecimientos."><i class="fa-solid fa-users"></i><span>Clientes</span></button>
         <button class="pestana" data-vista="tramites" data-sub="Cada servicio que le ha hecho a un cliente."><i class="fa-solid fa-file-signature"></i><span>Trámites</span></button>
         <button class="pestana" data-vista="cotizaciones" data-sub="Propuestas de precio para sus clientes, listas para enviar en PDF."><i class="fa-solid fa-file-invoice-dollar"></i><span>Cotizaciones</span></button>
@@ -95,6 +96,22 @@
           <button id="btn-csv" class="btn"><i class="fa-solid fa-download"></i> Descargar CSV</button>
         </div>
         <div class="tabla-envoltura"><table id="tabla-vencimientos"></table></div>
+      </section>
+
+      <!-- Interesados: respuestas del formulario público /local/ -->
+      <section id="vista-interesados" class="vista" hidden>
+        <div class="filtros">
+          <label class="buscador"><i class="fa-solid fa-magnifying-glass"></i><input id="buscar-interesado" type="search" placeholder="Buscar por nombre, teléfono, negocio, barrio u origen"></label>
+          <select id="filtro-interesado">
+            <option value="abiertos">Nuevos y contactados</option>
+            <option value="nuevo">Solo nuevos</option>
+            <option value="contactado">Contactados</option>
+            <option value="cliente">Ya son clientes</option>
+            <option value="descartado">Descartados</option>
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="tabla-envoltura"><table id="tabla-interesados"></table></div>
       </section>
 
       <!-- Clientes -->

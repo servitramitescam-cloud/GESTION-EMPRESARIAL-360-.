@@ -226,6 +226,22 @@ ${panelUrl ? `<tr><td style="padding:0 28px 28px;text-align:center">${boton(pane
   return { subject: asunto, html: marco(contenido, nuevos.map((v) => v.cliente).join(", "), pie) };
 }
 
+// ---------------------------------------------------------------- correo al administrador: interesados nuevos de la web
+export function correoInteresados(lista, aj, panelUrl) {
+  const n = lista.length;
+  const titulo = n === 1 ? "Una persona quiere saber qué le falta a su local" : `${n} personas quieren saber qué le falta a su local`;
+  const contenido = `
+<tr><td style="background:${AZUL};padding:28px;font-size:22px;line-height:1.3;color:#ffffff;font-weight:800">${titulo}</td></tr>
+${lista.map((i) => `<tr><td style="padding:18px 28px;border-bottom:1px solid #eef0f3;font-size:15px;line-height:1.5;color:${TEXTO}">
+  <b>${esc(i.nombre)}</b> · ${esc(i.telefono)}<br>
+  <span style="color:${SUAVE}">${esc(i.negocio)}, ${esc(i.barrio)}${i.origen ? " · llegó por " + esc(i.origen) : ""}</span><br>
+  <a href="https://wa.me/57${esc(i.telefono)}" style="color:${VERDE};font-weight:700">Escribirle por WhatsApp</a>
+</td></tr>`).join("")}
+${panelUrl ? `<tr><td style="padding:24px 28px;text-align:center">${boton(panelUrl, "Ver sus respuestas en el panel", AZUL)}</td></tr>` : ""}`;
+  const pie = `<div style="font-size:12px;color:${SUAVE};text-align:center;padding:16px 12px">Aviso automático del panel de clientes de ${esc(aj.nombre_negocio || "Gestión Empresarial 360")}.</div>`;
+  return { subject: titulo, html: marco(contenido, lista.map((i) => i.nombre).join(", "), pie) };
+}
+
 // ---------------------------------------------------------------- correo "terminamos tu trámite"
 // Una frase cercana según lo que contrató el cliente (se busca por palabras en la línea y el servicio).
 const LOGROS = [

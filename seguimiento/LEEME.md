@@ -177,3 +177,17 @@ con `tipo: "iniciado"` y queda registrado en `alertas_enviadas` como `iniciado`.
 Al guardar una cotización con estado «Aceptada» (y con el cliente elegido), el panel crea solo un trámite
 «En proceso» por cada servicio del catálogo cotizado. El botón «Crear trámites» sigue disponible por si la
 cotización se aceptó sin cliente registrado.
+
+## Interesados: formulario «¿Qué le falta a tu local?» (28/12/2026)
+
+La página pública `/local/` hace cinco preguntas cortas y guarda las respuestas en la tabla `interesados`, aparte de
+los clientes. Al final la persona puede enviar esas mismas respuestas por WhatsApp. Se ven en el panel, pestaña
+**Interesados**, con lo que puede faltarle a cada local y un botón para pasarlo a clientes.
+
+- **De dónde llega cada persona**: agregue `?de=` al enlace, por ejemplo `/local/?de=facebook`, `?de=tiktok` o `?de=volante`.
+- **Seguridad**: el público solo puede enviar respuestas (función `registrar_interesado`); no puede leer ni cambiar nada.
+  Máximo 3 envíos por celular y 300 en total cada 24 horas.
+- **Aviso**: la revisión diaria de las 7:00 a. m. manda a los administradores un correo con los interesados nuevos.
+- **Datos personales**: la política está en `/privacidad/`. Si cambia lo que se pide o para qué se usa, actualice esa
+  página, su fecha y el valor por defecto de `interesados.politica`.
+- **Instalación**: ejecutar en Supabase el bloque «INTERESADOS» del final de `supabase/schema.sql` antes de publicar.

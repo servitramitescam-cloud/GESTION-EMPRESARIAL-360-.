@@ -417,3 +417,6 @@ select.mini { width: auto; min-height: 0; padding: 5px 10px; font-size: .82rem; 
   body > * { display: none !important; }
   body::after { content: "Para imprimir una cotización use el botón «Descargar PDF» o «Imprimir» de la vista previa."; display: block; padding: 40px; font: 14pt sans-serif; }
 }
+
+/* Interesados sin contactar (número en el menú) */
+.nuevos { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--acento); color: var(--primario-oscuro); font-size: .78rem; font-weight: 800; text-align: center; }

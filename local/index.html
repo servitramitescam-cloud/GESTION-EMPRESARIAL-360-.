@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¿Qué le falta a tu local? Revísalo antes de una visita</title>
+    <meta name="description" content="Contesta unas preguntas cortas sobre tu negocio en Bogotá y te decimos por WhatsApp qué le falta a tu local antes de una visita.">
+    <link rel="canonical" href="https://www.servitramitescamaradecomercio.com/local/">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_CO">
+    <meta property="og:site_name" content="Servitramites Gestión Empresarial 360">
+    <meta property="og:title" content="¿Qué le falta a tu local?">
+    <meta property="og:description" content="Contesta unas preguntas cortas y te decimos por WhatsApp qué le falta a tu local antes de una visita.">
+    <meta property="og:url" content="https://www.servitramitescamaradecomercio.com/local/">
+    <meta property="og:image" content="https://www.servitramitescamaradecomercio.com/images/portada.jpg">
+    <link rel="icon" href="../images/favicon.png" type="image/png">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../css/iconos.css">
+    <link rel="stylesheet" href="local.css">
+</head>
+
+<body class="local">
+
+<header class="local-cab">
+    <a href="../" class="logo-area">
+        <img src="../images/logo-web.webp" alt="Logo GESTIÓN EMPRESARIAL 360" class="logo" width="54" height="54">
+        <div class="logo-text">
+            <strong>GESTIÓN</strong>
+            <span>EMPRESARIAL 360</span>
+        </div>
+    </a>
+</header>
+
+<main class="local-marco">
+
+    <div id="paso-formulario">
+        <h1>¿Qué le falta <span>a tu local?</span></h1>
+        <p class="local-intro">Cuéntanos de tu negocio y te decimos por WhatsApp qué papeles le faltan, antes de que llegue una visita.</p>
+
+        <form id="formulario" novalidate>
+
+            <fieldset data-grupo="negocio">
+                <legend>¿Qué negocio tienes?</legend>
+                <div class="opciones">
+                    <label><input type="radio" name="negocio" value="Restaurante o cafetería"><span>Restaurante o cafetería</span></label>
+                    <label><input type="radio" name="negocio" value="Tienda o minimercado"><span>Tienda o minimercado</span></label>
+                    <label><input type="radio" name="negocio" value="Ropa, calzado o cuero"><span>Ropa, calzado o cuero</span></label>
+                    <label><input type="radio" name="negocio" value="Peluquería, barbería o estética"><span>Peluquería o barbería</span></label>
+                    <label><input type="radio" name="negocio" value="Bar o discoteca"><span>Bar o discoteca</span></label>
+                    <label><input type="radio" name="negocio" value="Taller o mecánica"><span>Taller</span></label>
+                    <label><input type="radio" name="negocio" value="Otro"><span>Otro</span></label>
+                </div>
+                <label class="campo" id="caja-otro" hidden>¿Cuál?
+                    <input name="negocio_otro" maxlength="80" autocomplete="off" placeholder="Ej.: papelería">
+                </label>
+                <label class="campo">¿En qué barrio queda?
+                    <input name="barrio" maxlength="80" autocomplete="off" placeholder="Ej.: Restrepo">
+                </label>
+            </fieldset>
+
+            <fieldset data-grupo="matricula">
+                <legend>¿Cuándo renovaste la Cámara de Comercio?</legend>
+                <p class="ayuda">Si la sacaste hace poco, elige el año en que la sacaste.</p>
+                <div class="opciones" id="opciones-matricula"></div>
+            </fieldset>
+
+            <fieldset data-grupo="musica">
+                <legend>¿Suena música o hay televisor en el local?</legend>
+                <div class="opciones dos">
+                    <label><input type="radio" name="musica" value="si"><span>Sí</span></label>
+                    <label><input type="radio" name="musica" value="no"><span>No</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset data-grupo="comida">
+                <legend>¿Vendes comida o bebidas?</legend>
+                <div class="opciones dos">
+                    <label><input type="radio" name="comida" value="si"><span>Sí</span></label>
+                    <label><input type="radio" name="comida" value="no"><span>No</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset data-grupo="bomberos">
+                <legend>¿Tienes el concepto de Bomberos?</legend>
+                <div class="opciones">
+                    <label><input type="radio" name="bomberos" value="vigente"><span>Sí, de hace menos de un año</span></label>
+                    <label><input type="radio" name="bomberos" value="vencido"><span>Sí, pero tiene más de un año</span></label>
+                    <label><input type="radio" name="bomberos" value="no"><span>No lo tengo</span></label>
+                    <label><input type="radio" name="bomberos" value="no_se"><span>No sé</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset data-grupo="contacto">
+                <legend>¿A quién le respondemos?</legend>
+                <label class="campo">Tu nombre
+                    <input name="nombre" maxlength="80" autocomplete="given-name">
+                </label>
+                <label class="campo">Tu WhatsApp
+                    <input name="telefono" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national" placeholder="300 123 4567">
+                </label>
+                <label class="acepto">
+                    <input type="checkbox" name="autoriza">
+                    <span>Autorizo a Servitramites Gestión Empresarial 360 a usar estos datos para revisar mi caso y contactarme por WhatsApp o teléfono sobre sus servicios, según su <a href="../privacidad/" target="_blank" rel="noopener">política de datos</a>.</span>
+                </label>
+            </fieldset>
+
+            <button type="submit" class="btn btn-whatsapp local-enviar">Enviar mis respuestas</button>
+            <p class="local-error" id="error-general" role="alert"></p>
+        </form>
+    </div>
+
+    <section id="paso-listo" hidden tabindex="-1" aria-labelledby="listo-titulo">
+        <i class="fas fa-circle-check local-check"></i>
+        <h1 id="listo-titulo"></h1>
+        <p class="local-intro" id="listo-texto"></p>
+        <a id="abrir-whatsapp" class="btn btn-whatsapp local-enviar" target="_blank" rel="noopener">
+            <i class="fab fa-whatsapp"></i>
+            Enviar por WhatsApp
+        </a>
+        <p class="ayuda">Atendemos de lunes a viernes, de 9:00&nbsp;a.&nbsp;m. a 5:00&nbsp;p.&nbsp;m.</p>
+    </section>
+
+    <noscript><p class="local-intro">Para llenar el formulario activa JavaScript, o escríbenos al <a href="https://wa.me/573238593254">WhatsApp 323 859 3254</a>.</p></noscript>
+</main>
+
+<footer class="local-pie">
+    <p>Calle 16 Sur # 18-33, Local 204, barrio Restrepo, Bogotá</p>
+    <p><a href="tel:+573238593254">323 859 3254</a> · <a href="../privacidad/">Política de datos</a></p>
+</footer>
+
+<script type="module" src="local.js"></script>
+</body>
+</html>
