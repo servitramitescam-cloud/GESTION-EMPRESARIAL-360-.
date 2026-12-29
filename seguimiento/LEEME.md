@@ -180,11 +180,12 @@ cotización se aceptó sin cliente registrado.
 
 ## Interesados: formulario «¿Qué le falta a tu local?» (28/12/2026)
 
-La página pública `/local/` hace dos preguntas, pide nombre y WhatsApp (tres pasos cortos) y guarda las respuestas en la tabla `interesados`, aparte de
+La página pública `/revisa-tu-negocio/` hace dos preguntas, pide nombre y WhatsApp (tres pasos cortos) y guarda las respuestas en la tabla `interesados`, aparte de
 los clientes. Al final la persona puede enviar esas mismas respuestas por WhatsApp. Se ven en el panel, pestaña
 **Interesados**, con lo que puede faltarle a cada local y un botón para pasarlo a clientes.
 
-- **De dónde llega cada persona**: agregue `?de=` al enlace, por ejemplo `/local/?de=facebook`, `?de=tiktok` o `?de=volante`.
+- **De dónde llega cada persona**: agregue `?de=` al enlace, por ejemplo `/revisa-tu-negocio/?de=facebook`, `?de=tiktok` o `?de=volante`.
+- **Claves**: el formulario tiene su propia copia de la dirección y la clave pública de Supabase (`formulario.js`). Si cambian en `config.js`, cámbielas también ahí.
 - **Seguridad**: el público solo puede enviar respuestas (función `registrar_interesado`); no puede leer ni cambiar nada.
   Máximo 3 envíos por celular y 300 en total cada 24 horas.
 - **Aviso**: la revisión diaria de las 7:00 a. m. manda a los administradores un correo con los interesados nuevos.

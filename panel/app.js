@@ -390,7 +390,7 @@ $("#btn-csv").addEventListener("click", () => {
   a.click();
 });
 
-// ---------------------------------------------------------------- interesados (formulario /local/ de la web)
+// ---------------------------------------------------------------- interesados (formulario /revisa-tu-negocio/ de la web)
 const EST_INTERESADO = { nuevo: "Nuevo", contactado: "Contactado", cliente: "Ya es cliente", descartado: "Descartado" };
 const AL_DIA_TXT = { camara: "Cámara de Comercio", bomberos: "Bomberos", sanidad: "Sanidad", musica: "Permiso de música" };
 // Lo que no marcó como al día. Sanidad y música dependen del negocio: se confirman en la conversación.

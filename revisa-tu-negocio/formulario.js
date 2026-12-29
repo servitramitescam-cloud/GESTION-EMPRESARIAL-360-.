@@ -1,7 +1,7 @@
-// Formulario "¿Qué le falta a tu local?": tres pasos cortos. Guarda las respuestas en Supabase
-// (función registrar_interesado) y deja listo un mensaje de WhatsApp con ellas.
-// El enlace acepta de dónde llega la persona: /local/?de=facebook (instagram, tiktok, google, grupos, volante…).
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../panel/config.js";
+// Formulario "¿Qué le falta a tu local?": tres pasos cortos y un mensaje de WhatsApp con las respuestas.
+// El enlace acepta de dónde llega la persona: ?de=facebook (instagram, tiktok, google, grupos, volante…).
+const SERVIDOR = "https://tkakdtztdqtxxqksuhdy.supabase.co";
+const CLAVE_PUBLICA = "sb_publishable_o_zPbsu4WdmlvfpzU8uHPQ_8I_EqJIW"; // pública por diseño: solo permite enviar el formulario
 
 const WHATSAPP = "573238593254";
 const form = document.getElementById("formulario");
@@ -83,9 +83,9 @@ function mensajeWhatsApp(r) {
 }
 
 async function guardar(respuestas) {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/registrar_interesado`, {
+    const r = await fetch(`${SERVIDOR}/rest/v1/rpc/registrar_interesado`, {
         method: "POST",
-        headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+        headers: { apikey: CLAVE_PUBLICA, "Content-Type": "application/json" },
         body: JSON.stringify(respuestas),
         signal: AbortSignal.timeout(10000),
     });
