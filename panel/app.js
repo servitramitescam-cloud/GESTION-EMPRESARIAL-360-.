@@ -19,7 +19,7 @@ const ESTADOS = { en_proceso: "En proceso", finalizado: "Finalizado", cancelado:
 const SEMAFORO = { vencido: "Vencido", por_vencer: "Por vencer", al_dia: "Al día" };
 
 const datos = { clientes: [], lineas: [], servicios: [], tramites: [], vencimientos: [], ajustes: {},
-  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [], cotizaciones: [], cotItems: [], carpetas: [], carpetaItems: [] };
+  tiposNegocio: [], sugerencias: [], admins: [], establecimientos: [], cotizaciones: [], cotItems: [], carpetas: [], carpetaItems: [], interesados: [] };
 
 // ---------------------------------------------------------------- utilidades
 function esc(v) {
@@ -290,7 +290,7 @@ document.addEventListener("visibilitychange", () => {
 async function recargar() {
   try {
     const [clientes, lineas, servicios, tramites, vencimientos, tiposNegocio, sugerencias, admins, establecimientos,
-      cotizaciones, cotItems, carpetas, carpetaItems] = await Promise.all([
+      cotizaciones, cotItems, carpetas, carpetaItems, interesados] = await Promise.all([
       todo(() => sb.from("clientes").select("*").order("nombre")),
       todo(() => sb.from("lineas").select("*").order("orden").order("nombre")),
       todo(() => sb.from("servicios").select("*").order("nombre")),
@@ -304,11 +304,14 @@ async function recargar() {
       todo(() => sb.from("cotizacion_items").select("*").order("orden")),
       todo(() => sb.from("carpetas").select("*").order("nombre")),
       todo(() => sb.from("carpeta_items").select("*").order("orden")),
+      // Si la tabla aún no existe en la base, el resto del panel sigue funcionando.
+      todo(() => sb.from("interesados").select("*").order("creado_en", { ascending: false }))
+        .catch((err) => { if (err.code === "PGRST205" || err.code === "42P01") return []; throw err; }),
     ]);
     const { data: ajustes, error } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
     if (error) throw error;
     Object.assign(datos, { clientes, lineas, servicios, tramites, vencimientos, ajustes: ajustes ?? {},
-      tiposNegocio, sugerencias, admins, establecimientos, cotizaciones, cotItems, carpetas, carpetaItems });
+      tiposNegocio, sugerencias, admins, establecimientos, cotizaciones, cotItems, carpetas, carpetaItems, interesados });
   } catch (err) {
     console.error(err);
     const { data: { session } } = await sb.auth.getSession();
@@ -322,6 +325,7 @@ async function recargar() {
     aviso("No pudimos cargar la información. " + mensajeError(err), "error");
   }
   pintarResumen();
+  pintarInteresados();
   pintarClientes();
   pintarTramites();
   pintarCotizaciones();
@@ -385,6 +389,70 @@ $("#btn-csv").addEventListener("click", () => {
   a.download = `vencimientos-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 });
+
+// ---------------------------------------------------------------- interesados (formulario /local/ de la web)
+const EST_INTERESADO = { nuevo: "Nuevo", contactado: "Contactado", cliente: "Ya es cliente", descartado: "Descartado" };
+const AL_DIA_TXT = { camara: "Cámara de Comercio", bomberos: "Bomberos", sanidad: "Sanidad", musica: "Permiso de música" };
+// Lo que no marcó como al día. Sanidad y música dependen del negocio: se confirman en la conversación.
+const leFalta = (i) => Object.keys(AL_DIA_TXT).filter((k) => !i.al_dia.includes(k))
+  .map((k) => AL_DIA_TXT[k] + (k === "sanidad" || k === "musica" ? " (si le aplica)" : ""));
+function pintarInteresados() {
+  const nuevos = datos.interesados.filter((i) => i.estado === "nuevo").length;
+  $("#nuevos-interesados").hidden = !nuevos;
+  $("#nuevos-interesados").textContent = nuevos;
+  const q = normaliza($("#buscar-interesado").value);
+  const est = $("#filtro-interesado").value;
+  const filas = datos.interesados.filter((i) =>
+    (!est || (est === "abiertos" ? i.estado === "nuevo" || i.estado === "contactado" : i.estado === est)) &&
+    (!q || normaliza([i.nombre, i.telefono, i.negocio, i.origen].join(" ")).includes(q)));
+  $("#tabla-interesados").innerHTML = `
+    <thead><tr><th>Llegó</th><th>Persona</th><th>Negocio</th><th>Tiene al día</th><th>Puede faltarle</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${filas.length ? filas.map((i) => `
+      <tr>
+        <td>${new Date(i.creado_en).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", hour: "numeric", minute: "2-digit" })}
+          <small class="sutil">${i.origen ? "Por " + esc(i.origen) : "Sin origen"}</small></td>
+        <td>${esc(i.nombre)}<small class="sutil">${esc(i.telefono)}</small></td>
+        <td>${esc(i.negocio)}</td>
+        <td>${i.al_dia.map((k) => `<small>• ${esc(AL_DIA_TXT[k])}</small>`).join("") || "<small>Nada o no sabe</small>"}</td>
+        <td>${leFalta(i).map((x) => `<small>• ${esc(x)}</small>`).join("") || "<small>Nada</small>"}</td>
+        <td><select class="mini" data-estado-interesado="${i.id}" aria-label="Estado de ${esc(i.nombre)}">${Object.entries(EST_INTERESADO).map(([k, t]) =>
+          `<option value="${k}" ${i.estado === k ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+        <td><div class="acciones-fila">
+          <a class="btn mini wa" target="_blank" rel="noopener" href="https://wa.me/57${esc(i.telefono)}?text=${encodeURIComponent(
+            `Hola, ${primerNombre(i.nombre)}. Te escribimos de ${NEGOCIO.nombre}. Ya revisamos las respuestas de tu local y te contamos qué le falta.`)}">WhatsApp</a>
+          ${i.estado === "cliente" ? "" : `<button class="btn mini" data-interesado-cliente="${i.id}">Pasar a clientes</button>`}
+          <button class="btn mini" data-borrar-interesado="${i.id}">Borrar</button>
+        </div></td>
+      </tr>`).join("") : `<tr><td colspan="7" class="vacio">No hay interesados en este filtro.</td></tr>`}
+    </tbody>`;
+}
+$("#buscar-interesado").addEventListener("input", pintarInteresados);
+$("#filtro-interesado").addEventListener("change", pintarInteresados);
+$("#tabla-interesados").addEventListener("change", async (e) => {
+  const id = Number(e.target.dataset.estadoInteresado);
+  if (!id) return;
+  const { error } = await sb.from("interesados").update({ estado: e.target.value }).eq("id", id);
+  if (error) { console.error(error); aviso(mensajeError(error), "error"); }
+  else aviso("Estado actualizado");
+  await recargar();
+});
+async function borrarInteresado(i) {
+  if (!await confirmar(`Se borrarán los datos de ${i.nombre}. No se pueden recuperar.`, { titulo: "¿Borrar esta persona?", boton: "Sí, borrar", peligro: true })) return;
+  const { error } = await sb.from("interesados").delete().eq("id", i.id);
+  if (error) { console.error(error); return aviso(mensajeError(error), "error"); }
+  aviso("Datos borrados");
+  await recargar();
+}
+// Abre "Nuevo cliente" con lo que ya respondió; al guardar, queda marcado como cliente.
+function interesadoACliente(i) {
+  const p = i.nombre.trim().split(/\s+/);
+  formCliente({
+    interesado_id: i.id, telefono: i.telefono,
+    nombre1: p[0], nombre2: p.length > 3 ? p[1] : "", apellido1: p.length > 3 ? p[2] : p[1], apellido2: p.length > 3 ? p[3] : p[2],
+    tipo_negocio_id: datos.tiposNegocio.find((t) => t.nombre === i.negocio)?.id,
+    notas: `Llegó por el formulario de la web. Negocio: ${i.negocio}.`,
+  });
+}
 
 // ---------------------------------------------------------------- clientes
 function pintarClientes() {
@@ -603,6 +671,10 @@ function formCliente(c = {}) {
       ? await sb.from("clientes").update(fila).eq("id", c.id)
       : await sb.from("clientes").insert(fila);
     if (error) throw error;
+    if (c.interesado_id) {
+      const { error: e2 } = await sb.from("interesados").update({ estado: "cliente" }).eq("id", c.interesado_id);
+      if (e2) console.error(e2); // el cliente ya quedó guardado; el estado se puede cambiar a mano
+    }
     aviso("Cliente guardado");
   });
   activarVistaDireccion();
@@ -1898,6 +1970,9 @@ document.addEventListener("click", (e) => {
   if (d.editarEst) formEstablecimiento(datos.establecimientos.find((x) => x.id === id("editarEst")));
   if (d.ver) formTramite(datos.tramites.find((t) => t.id === id("ver")));
   if (d.editarCliente) formCliente(datos.clientes.find((c) => c.id === id("editarCliente")));
+  const interesado = (k) => datos.interesados.find((i) => i.id === id(k));
+  if (d.interesadoCliente) interesadoACliente(interesado("interesadoCliente"));
+  if (d.borrarInteresado) borrarInteresado(interesado("borrarInteresado"));
   if (d.tramitePara) formTramite({ cliente_id: id("tramitePara") });
   if (d.renovar) {
     const viejo = datos.tramites.find((t) => t.id === id("renovar"));
