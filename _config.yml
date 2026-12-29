@@ -1,0 +1,7 @@
+# Archivos internos que no se publican en la página web.
+exclude:
+  - README.md
+  - seguimiento
+  - supabase
+  - scripts/alertas-vencimientos.mjs
+  - scripts/iconos_web.py

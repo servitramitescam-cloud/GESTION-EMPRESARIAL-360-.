@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¿Qué le falta a tu local? Revísalo antes de una visita</title>
+    <meta name="description" content="Contesta unas preguntas cortas sobre tu negocio en Bogotá y te decimos por WhatsApp qué le falta a tu local antes de una visita.">
+    <link rel="canonical" href="https://www.servitramitescamaradecomercio.com/revisa-tu-negocio/">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_CO">
+    <meta property="og:site_name" content="Servitramites Gestión Empresarial 360">
+    <meta property="og:title" content="¿Qué le falta a tu local?">
+    <meta property="og:description" content="Contesta unas preguntas cortas y te decimos por WhatsApp qué le falta a tu local antes de una visita.">
+    <meta property="og:url" content="https://www.servitramitescamaradecomercio.com/revisa-tu-negocio/">
+    <meta property="og:image" content="https://www.servitramitescamaradecomercio.com/images/portada.jpg">
+    <link rel="icon" href="../images/favicon.png" type="image/png">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../css/iconos.css">
+    <link rel="stylesheet" href="formulario.css">
+</head>
+
+<body class="local">
+
+<header class="local-cab">
+    <a href="../" class="logo-area">
+        <img src="../images/logo-web.webp" alt="Logo GESTIÓN EMPRESARIAL 360" class="logo" width="54" height="54">
+        <div class="logo-text">
+            <strong>GESTIÓN</strong>
+            <span>EMPRESARIAL 360</span>
+        </div>
+    </a>
+</header>
+
+<main class="local-marco">
+
+    <div id="paso-formulario">
+        <h1>¿Qué le falta <span>a tu local?</span></h1>
+        <p class="local-intro">Contesta dos preguntas y te lo decimos por WhatsApp.</p>
+
+        <form id="formulario" novalidate>
+            <p class="avance" id="avance" aria-live="polite">Paso 1 de 3</p>
+
+            <fieldset data-paso="1" tabindex="-1">
+                <legend>¿Qué negocio tienes?</legend>
+                <div class="opciones">
+                    <label><input type="radio" name="negocio" value="Restaurante o cafetería"><span>Restaurante o cafetería</span></label>
+                    <label><input type="radio" name="negocio" value="Tienda o minimercado"><span>Tienda</span></label>
+                    <label><input type="radio" name="negocio" value="Ropa, calzado o cuero"><span>Ropa o calzado</span></label>
+                    <label><input type="radio" name="negocio" value="Peluquería, barbería o estética"><span>Peluquería</span></label>
+                    <label><input type="radio" name="negocio" value="Bar o discoteca"><span>Bar</span></label>
+                    <label><input type="radio" name="negocio" value="Taller o mecánica"><span>Taller</span></label>
+                    <label><input type="radio" name="negocio" value="Otro"><span>Otro</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset data-paso="2" tabindex="-1" hidden>
+                <legend>¿Qué tienes al día?</legend>
+                <p class="ayuda">Toca todo lo que tengas.</p>
+                <div class="opciones">
+                    <label><input type="checkbox" name="al_dia" value="camara"><span>Cámara de Comercio</span></label>
+                    <label><input type="checkbox" name="al_dia" value="bomberos"><span>Bomberos</span></label>
+                    <label><input type="checkbox" name="al_dia" value="sanidad"><span>Sanidad</span></label>
+                    <label><input type="checkbox" name="al_dia" value="musica"><span>Permiso de música</span></label>
+                    <label><input type="checkbox" name="nada" value="si"><span>Nada o no sé</span></label>
+                </div>
+            </fieldset>
+
+            <fieldset data-paso="3" tabindex="-1" hidden>
+                <legend>¿A quién le respondemos?</legend>
+                <label class="campo">Tu nombre
+                    <input name="nombre" maxlength="80" autocomplete="given-name">
+                </label>
+                <label class="campo">Tu WhatsApp
+                    <input name="telefono" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national" placeholder="300 123 4567">
+                </label>
+                <label class="acepto">
+                    <input type="checkbox" name="autoriza">
+                    <span>Autorizo a Servitramites Gestión Empresarial 360 a usar estos datos para revisar mi caso y contactarme sobre sus servicios. <a href="../privacidad/" target="_blank" rel="noopener">Política de datos</a></span>
+                </label>
+            </fieldset>
+
+            <button type="submit" class="btn btn-whatsapp local-enviar" id="seguir">Seguir</button>
+            <button type="button" class="local-atras" id="atras" hidden>Volver</button>
+            <a class="local-atras" id="directo" target="_blank" rel="noopener" href="https://wa.me/573238593254?text=Hola%2C%20quiero%20saber%20qu%C3%A9%20le%20falta%20a%20mi%20local.">Prefiero escribir por WhatsApp</a>
+        </form>
+    </div>
+
+    <section id="paso-listo" hidden tabindex="-1" aria-labelledby="listo-titulo">
+        <i class="fas fa-circle-check local-check"></i>
+        <h1 id="listo-titulo"></h1>
+        <p class="local-intro" id="listo-texto"></p>
+        <a id="abrir-whatsapp" class="btn btn-whatsapp local-enviar" target="_blank" rel="noopener">
+            <i class="fab fa-whatsapp"></i>
+            Enviar por WhatsApp
+        </a>
+        <p class="ayuda">Atendemos de lunes a viernes, de 9:00&nbsp;a.&nbsp;m. a 5:00&nbsp;p.&nbsp;m.</p>
+    </section>
+
+    <noscript><p class="local-intro">Para llenar el formulario activa JavaScript, o escríbenos al <a href="https://wa.me/573238593254">WhatsApp 323 859 3254</a>.</p></noscript>
+</main>
+
+<footer class="local-pie">
+    <p>Atendemos en toda Bogotá</p>
+    <p>Oficina: Calle 16 Sur # 18-33, Local 204</p>
+    <p><a href="tel:+573238593254">323 859 3254</a> · <a href="../privacidad/">Política de datos</a></p>
+</footer>
+
+<script type="module" src="formulario.js"></script>
+</body>
+</html>

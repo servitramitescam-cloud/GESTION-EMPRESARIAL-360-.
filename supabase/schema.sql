@@ -887,7 +887,7 @@ where x.id = c.id and c.tipo_documento <> 'NIT' and c.razon_social is null and c
   and c.apellido1 is null and array_length(x.p, 1) between 2 and 4;
 
 -- =====================================================================
--- 2026-12-28 · INTERESADOS (formulario público /local/)
+-- 2026-12-28 · INTERESADOS (formulario público /revisa-tu-negocio/)
 -- Personas que llenan "¿Qué le falta a tu local?" en la web. Van aparte de los clientes.
 -- El público solo puede ENVIAR, y solo por la función registrar_interesado:
 -- no puede leer, cambiar ni borrar nada. Los administradores los ven en el panel.
